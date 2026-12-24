@@ -489,7 +489,7 @@ function partialCut(q,line,fwd){
 
 // ===== Босс получает удары: здоровье, реакция, красивая вспышка клинка =====
 let BOSS_HP=8;let bossHp=BOSS_HP,bossStagger=0,bossKick=new THREE.Vector3(),hitStop=0,slashFx=[];
-let started=false,mode='boss',godMode=false;
+let started=false,mode='boss',godMode=false,cheatRun=false;   // cheatRun: в этом прохождении использован промокод — имя в список не пишем
 const hpBar=document.createElement('div');
 hpBar.style.cssText='position:fixed;bottom:34px;left:50%;transform:translateX(-50%);width:46%;max-width:620px;display:none;text-align:center;font:bold 22px sans-serif;color:#fff;text-shadow:0 2px 6px #000;letter-spacing:2px;pointer-events:none';
 hpBar.innerHTML='<div id="hpName" style="margin-bottom:4px">ntolendi</div><div style="height:16px;background:#0009;border:2px solid #fffa;border-radius:8px;overflow:hidden"><div id="hpFill" style="height:100%;width:100%;background:linear-gradient(90deg,#ff3344,#ff8a5c);transition:width .15s"></div></div><div id="hpNum" style="font-size:15px;margin-top:3px;letter-spacing:1px"></div>';
@@ -1377,7 +1377,7 @@ $m('bConsole').onclick=()=>{$m('mMain').style.display='none';$m('mCon').style.di
 function conSubmit(){
   const inp=$m('conIn'),c=inp.value.trim().toLowerCase();inp.value='';
   if(!c)return;
-  if(c==='meteoritnah'){godMode=!godMode;$m('conMsg').textContent='✔ Промокод принят: бессмертие '+(godMode?'ВКЛЮЧЕНО':'ВЫКЛЮЧЕНО')+(godMode?' — слайды тебя больше не убивают':'');updTrain();}
+  if(c==='meteoritnah'){godMode=!godMode;if(godMode)cheatRun=true;$m('conMsg').textContent='✔ Промокод принят: бессмертие '+(godMode?'ВКЛЮЧЕНО':'ВЫКЛЮЧЕНО')+(godMode?' — слайды тебя больше не убивают':'');updTrain();}
   else $m('conMsg').textContent='✖ Неверный промокод';
 }
 $m('conOk').onclick=conSubmit;
@@ -1552,6 +1552,7 @@ function updateDummy(dt){
   dummyMats.forEach(m=>m.emissive.setHex(dummy.flash>0?0x555555:0x000000));
 }
 function resetWorld(){
+  cheatRun=godMode;
   respawn();
   for(const b of bodies)scene.remove(b.mesh);bodies.length=0;
   for(const b of [...boxes])if(b.breakable){scene.remove(b.mesh);boxes.splice(boxes.indexOf(b),1);}
@@ -1978,13 +1979,14 @@ function renderCredits(){
     const d=mk('div',null,x.n);if(x.n.toLowerCase()===playerName.toLowerCase())d.className='me';
     d.appendChild(mk('small',null,new Date(x.t).toLocaleDateString('ru-RU')+(x.g?'':' · ждёт записи в общий список')));credSc.appendChild(d);
   });
+  if(cheatRun)credSc.appendChild(mk('h3',null,'победа с промокодом — имя в список не записано'));
   credSc.appendChild(mk('h3',null,'СПАСИБО ЗА ИГРУ'));
   credSc.appendChild(mk('div',null)).style.height='30vh';
   const dur=Math.max(14,10+hall.length*2.2);credSc.style.animation='none';void credSc.offsetWidth;credSc.style.animation='credUp '+dur+'s linear forwards';
   credEnd.style.animationDelay=dur+'s';
 }
 function showCredits(){
-  renderCredits();credEl.appendChild(credEnd);credEl.style.display='block';credOn=true;
+  credBtn2.style.display=cheatRun?'none':'';renderCredits();credEl.appendChild(credEnd);credEl.style.display='block';credOn=true;
   try{fetch(HALL_URL+'?v='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():null).then(j=>{if(Array.isArray(j)&&credOn){globalHall=j.filter(x=>x&&typeof x.n==='string');renderCredits();}}).catch(()=>{});}catch(e){}
 }
 
@@ -2050,7 +2052,7 @@ function victoryTick(dt){
   if(vic.state==='after'&&vic.t>2.2){vic.state='banner';vic.t=0;A.sfx('fanfare');A.music('win');vicB.style.display='flex';vicH1.style.animation='none';void vicB.offsetWidth;vicH1.style.animation='';qzEl.classList.remove('on');}
   if(vic.state==='banner'&&vic.t>3.8){
     vic.state=null;victory=true;vicB.style.display='none';qzEl.style.display='none';
-    hallAdd(playerName);setPaused(true);showCredits();
+    if(godMode)cheatRun=true;if(!cheatRun)hallAdd(playerName);setPaused(true);showCredits();
   }
   // частицы: летят вверх и в сторону, мерцают, истаивают
   for(let i=vic.parts.length-1;i>=0;i--){
