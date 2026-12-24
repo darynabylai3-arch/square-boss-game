@@ -1955,20 +1955,37 @@ let credOn=false;
 function closeCredits(){credOn=false;credEl.style.display='none';credEnd.remove();credSc.style.animation='none';}
 credBtn.onclick=closeCredits;
 addEventListener('keydown',e=>{if(credOn&&(e.code==='Escape'||e.code==='Enter'||e.code==='Space')){e.stopImmediatePropagation();e.preventDefault();closeCredits();}},true);
-function showCredits(){
-  const hall=hallLoad();credSc.textContent='';
+const HALL_URL='https://darynabylai3-arch.github.io/square-boss-game/hall.json';
+const ISSUE_URL='https://github.com/darynabylai3-arch/square-boss-game/issues/new';
+let globalHall=null,credBusy=false;
+const credBtn2=mk('button',null,'Записать имя в общий список');credBtn2.style.cssText='left:20px;right:auto';credEl.appendChild(credBtn2);
+credBtn2.onclick=()=>{
+  const body='Автоматическая запись в список прошедших игру. Ничего не меняйте: просто нажмите «Submit new issue». Имя попадёт в титры после проверки (около минуты).';
+  window.open(ISSUE_URL+'?title='+encodeURIComponent('Победа: '+playerName)+'&body='+encodeURIComponent(body),'_blank','noopener');
+};
+function mergedHall(){ // общий список + свои локальные победы, которых там ещё нет
+  const seen=new Set(),out=[];
+  (globalHall||[]).concat(hallLoad()).forEach(x=>{const k=String(x.n).toLowerCase();if(!seen.has(k)){seen.add(k);out.push({n:String(x.n).slice(0,16),t:+x.t||Date.now(),g:(globalHall||[]).some(y=>String(y.n).toLowerCase()===k)});}});
+  return out;
+}
+function renderCredits(){
+  const hall=mergedHall();credSc.textContent='';
   credSc.appendChild(mk('div',null)).style.height='8vh';
   credSc.appendChild(mk('h1',null,'ТИТРЫ'));
   credSc.appendChild(mk('h3',null,'ntolendi повержен'));
   credSc.appendChild(mk('h3',null,'ИГРУ ПРОШЛИ'));
   hall.forEach(x=>{
-    const d=mk('div',null,x.n);if(x.n===playerName)d.className='me';
-    const sm=mk('small',null,new Date(x.t).toLocaleDateString('ru-RU')+(x.w>1?' · побед: '+x.w:''));d.appendChild(sm);credSc.appendChild(d);
+    const d=mk('div',null,x.n);if(x.n.toLowerCase()===playerName.toLowerCase())d.className='me';
+    d.appendChild(mk('small',null,new Date(x.t).toLocaleDateString('ru-RU')+(x.g?'':' · ждёт записи в общий список')));credSc.appendChild(d);
   });
   credSc.appendChild(mk('h3',null,'СПАСИБО ЗА ИГРУ'));
   credSc.appendChild(mk('div',null)).style.height='30vh';
-  const dur=Math.max(14,10+hall.length*2.2);credSc.style.animation='credUp '+dur+'s linear forwards';
-  credEnd.style.animationDelay=dur+'s';credEl.appendChild(credEnd);credEl.style.display='block';credOn=true;
+  const dur=Math.max(14,10+hall.length*2.2);credSc.style.animation='none';void credSc.offsetWidth;credSc.style.animation='credUp '+dur+'s linear forwards';
+  credEnd.style.animationDelay=dur+'s';
+}
+function showCredits(){
+  renderCredits();credEl.appendChild(credEnd);credEl.style.display='block';credOn=true;
+  try{fetch(HALL_URL+'?v='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():null).then(j=>{if(Array.isArray(j)&&credOn){globalHall=j.filter(x=>x&&typeof x.n==='string');renderCredits();}}).catch(()=>{});}catch(e){}
 }
 
 function startVictory(q){

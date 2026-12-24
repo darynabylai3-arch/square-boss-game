@@ -1,0 +1,42 @@
+name: hall
+on:
+  issues:
+    types: [opened]
+permissions:
+  contents: write
+  issues: write
+concurrency: hall
+jobs:
+  add:
+    if: "startsWith(github.event.issue.title, 'Победа: ')"
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - id: upd
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            const issue = context.payload.issue;
+            // имя берём из заголовка, чистим: только буквы/цифры/пробел/_.- , до 16 символов
+            const name = issue.title.slice('Победа: '.length)
+              .replace(/[^\p{L}\p{N} _.\-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 16);
+            let note, changed = false;
+            if (!name) {
+              note = 'Имя пустое или состоит из недопустимых символов — запись не добавлена.';
+            } else {
+              const a = JSON.parse(fs.readFileSync('hall.json', 'utf8'));
+              if (a.length >= 500) note = 'Список заполнен.';
+              else if (a.some(x => x.n.toLowerCase() === name.toLowerCase())) note = 'Имя «' + name + '» уже есть в списке.';
+              else { a.push({ n: name, t: Date.now() }); fs.writeFileSync('hall.json', JSON.stringify(a, null, 1) + '\n'); changed = true; note = '✅ «' + name + '» добавлен в список прошедших. Обновится на сайте примерно через минуту.'; }
+            }
+            core.setOutput('changed', changed ? '1' : '0');
+            await github.rest.issues.createComment({ ...context.repo, issue_number: issue.number, body: note });
+            await github.rest.issues.update({ ...context.repo, issue_number: issue.number, state: 'closed', state_reason: changed ? 'completed' : 'not_planned' });
+      - if: steps.upd.outputs.changed == '1'
+        run: |
+          git config user.name "hall-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add hall.json
+          git commit -m "Список прошедших: новая запись"
+          git push
