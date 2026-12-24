@@ -116,7 +116,22 @@ const A=(()=>{
     src.connect(fl);fl.connect(g);g.connect(dest||sfxBus);src.start(t,Math.random());src.stop(t+dur+0.05);
   }
   // --- эффекты ---
+  // шум с нарастанием и спадом (для «всасывающих» звуков)
+  function swell(t,dur,peak,vol,ftype,f0,f1,q){
+    const src=ctx.createBufferSource();src.buffer=noiseBuf;src.loop=true;
+    const fl=ctx.createBiquadFilter();fl.type=ftype;fl.frequency.setValueAtTime(f0,t);fl.frequency.exponentialRampToValueAtTime(f1,t+dur);if(q)fl.Q.value=q;
+    const g=ctx.createGain();g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(vol,t+dur*peak);g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
+    src.connect(fl);fl.connect(g);g.connect(sfxBus);src.start(t,Math.random());src.stop(t+dur+0.05);
+  }
   const FX={
+    vac(t){ // запуск невидимого слайда: воздух со свистом втягивается в пустоту — глубокий вакуум
+      swell(t,0.42,0.7,0.9,'lowpass',90,1500,2.5);tone('sine',95,t,0.45,0.55,null,{to:28,att:0.12});tone('sine',48,t,0.5,0.6,null,{to:20,att:0.1});
+      tone('sawtooth',70,t+0.28,0.2,0.2,null,{to:30,lp:300});},
+    vacTick(t){swell(t,0.16,0.35,0.7,'lowpass',160,1100,2);tone('sine',75,t,0.16,0.6,null,{to:30});},
+    vacBlock(t){ // блок невидимого слайда: схлопывание — резкий хлопок и долгий падающий в бездну гул
+      noise(t,0.05,0.9,'bandpass',180,90,null,2);tone('sine',70,t,0.9,1.0,null,{to:18});tone('sine',38,t,1.1,0.8,null,{to:14});
+      noise(t,0.8,0.7,'lowpass',1400,50,null,1.8);swell(t+0.02,0.7,0.25,0.5,'lowpass',2200,70,3);
+      tone('sawtooth',55,t,0.5,0.25,null,{to:22,lp:250,dist:true});},
     swing(t){noise(t,0.22,0.4,'bandpass',400,3200,null,1.4);tone('sawtooth',260,t,0.16,0.07,null,{to:1100,lp:2500});},
     hit(t){ // тяжёлый рубящий удар: низкий бум + хруст + электрический треск + рваный металл
       tone('sine',110,t,0.35,0.9,null,{to:32});tone('sine',70,t,0.5,0.6,null,{to:28});
@@ -1048,12 +1063,17 @@ function updateEnemy(dt){
     if(sl.wind>0){ // замах: слайд висит у босса и пульсирует
       sl.wind-=dt;
       const pu=1+0.08*Math.sin(performance.now()/45);sl.m.scale.setScalar(sl.base*pu);
-      if(sl.wind<=0){sl.m.scale.setScalar(sl.base);if(sl.invis){sl.m.visible=false;blockFlash(sl.m.position.clone(),10,0.5);}}
+      if(sl.wind<=0){sl.m.scale.setScalar(sl.base);if(sl.invis){
+        sl.m.visible=false;blockFlash(sl.m.position.clone(),10,0.5);A.sfx('vac');
+        // мелькание в полёте: ровно 3 раза на 25%, 50% и 75% пути до игрока (всего видно 5 раз: замах, 3 мелькания, попадание)
+        const D0=Math.max(9,Math.hypot(p.x-sl.m.position.x,p.z-sl.m.position.z));sl.fl=[0.25*D0,0.5*D0,0.75*D0];sl.tr=0;sl.flick=0;}}
       continue;
     }
+    if(sl.invis&&sl.flick>0){sl.flick-=dt;if(sl.flick<=0)sl.m.visible=false;}
     const total=slashSpeed*(sl.spd||1)*dt,n=Math.max(1,Math.ceil(total/0.25)),step=total/n; // мелкие шаги, чтобы не пролетать сквозь
     for(let k=0;k<n&&!remove;k++){
       sl.m.position.addScaledVector(sl.dir,step);
+      if(sl.invis&&sl.fl){sl.tr+=step;if(sl.fl.length&&sl.tr>=sl.fl[0]){sl.fl.shift();sl.m.visible=true;sl.flick=0.06;A.sfx('vacTick');}}
       const q=sl.m.position;
       if(Math.hypot(q.x,q.z)>R+1){remove=true;break;} // слайд упёрся в стену арены
       const SA=q.clone().addScaledVector(sl.line,-sl.len/2), SB=q.clone().addScaledVector(sl.line,sl.len/2);   // концы линии разреза (не называть A — это звук)
@@ -1065,7 +1085,7 @@ function updateEnemy(dt){
         const pb=p.y-height/2;
         if(segBox(SA,SB,mkMin(p.x-S/2,pb,p.z-S/2),mkMax(p.x+S/2,pb+height,p.z+S/2))){
           if(sl.invis)revealSlash(sl,q.clone());
-          if(blockT>0){const bp=new V3(p.x,p.y+0.2,p.z).addScaledVector(sl.dir,-0.9);blockFlash(bp,60,1.3);hitStop=0.07;A.sfx('block');}   // отбил: искры
+          if(blockT>0){const bp=new V3(p.x,p.y+0.2,p.z).addScaledVector(sl.dir,-0.9);blockFlash(bp,60,1.3);hitStop=0.07;A.sfx(sl.invis?'vacBlock':'block');}   // отбил: искры
           else if(godMode){blockFlash(new V3(p.x,p.y,p.z),24,0.8);hitStop=0.04;}   // бессмертие: слайд просто рассыпается искрами
           else slicePlayer(sl);
           remove=true;
