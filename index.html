@@ -1106,7 +1106,7 @@ function respawn(){
 const keys={};
 let jumpReq=false,dashReq=false;
 // ===== Настройки, бинды и меню (Esc) =====
-const DEFAULTS={fov:60,sens:1,invertY:false,camDist:11,shadows:true,renderScale:1,fogFar:170,showFps:false,showHint:true,
+const DEFAULTS={fov:60,sens:1,invertY:false,camDist:11,shadows:true,renderScale:1,fogFar:170,autoLock:true,showFps:false,showHint:true,
   binds:{forward:'KeyW',back:'KeyS',left:'KeyA',right:'KeyD',jump:'Space',dash:'KeyV',block:'KeyE',crouch:'ControlLeft',attack:'KeyF',lockon:'KeyO',restart:'KeyR',fullscreen:'KeyP'}};
 let settings=JSON.parse(JSON.stringify(DEFAULTS));
 try{const sv=JSON.parse(localStorage.getItem('sq-settings')||'null');if(sv)settings={...settings,...sv,binds:{...settings.binds,...(sv.binds||{})}};}catch(e){}
@@ -1163,6 +1163,7 @@ function buildMenu(){
   sliderRow(g,'Угол обзора (FOV)','fov',40,120,1,v=>v+'°');
   sliderRow(g,'Чувствительность мыши','sens',0.2,3,0.05,v=>(+v).toFixed(2)+'×');
   checkRow(g,'Инвертировать вертикаль','invertY');
+  checkRow(g,'Камера всегда держит босса','autoLock');
   sliderRow(g,'Дистанция камеры','camDist',4,25,0.5,v=>v+' м');
   checkRow(g,'Показывать подсказки','showHint');
   checkRow(g,'Показывать FPS','showFps');
@@ -1285,7 +1286,7 @@ addEventListener('mousemove',e=>{
 });
 
 // ===== Фиксация на враге (как в играх-соулс/DMC): камера держит врага в кадре, движение — по кругу вокруг него =====
-let lockOn=false;
+let lockOn=false,lockManualOff=false;
 const lockMarker=new THREE.Group();
 {
   const mat=new THREE.MeshBasicMaterial({color:0xff3344,depthTest:false,transparent:true,opacity:0.95});
@@ -1300,14 +1301,17 @@ function lockTarget(){
   return {x:EN.x,z:EN.z,h:4.0*bossScale,name:'враге'};
 }
 function toggleLock(){
-  if(lockOn){lockOn=false;toast('Фиксация снята');return;}
+  if(lockOn){lockOn=false;lockManualOff=true;toast('Фиксация снята');return;}
+  lockManualOff=false;
   const p=player.position,lt=lockTarget();
   if(!lt||Math.hypot(lt.x-p.x,lt.z-p.z)>160){toast('Нет цели');return;}
   lockOn=true;toast('Фиксация на '+lt.name);
 }
 function updateLock(dt){
-  const lt=lockOn?lockTarget():null;
+  const lt=lockTarget();
   if(lockOn&&!lt)lockOn=false;
+  // автозахват: на арене камера всегда держит босса, пока вы сами не сняли фиксацию клавишей
+  if(!lockOn&&settings.autoLock&&mode==='boss'&&started&&!lockManualOff&&!dead&&!quiz.state&&!vic.state){if(lt&&Math.hypot(lt.x-player.position.x,lt.z-player.position.z)<160)lockOn=true;}
   if(lockOn){
     const tx=lt.x-player.position.x,tz=lt.z-player.position.z;
     const want=Math.atan2(-tx,-tz);                    // камера сзади игрока, смотрит на врага
@@ -1598,7 +1602,7 @@ const qzTx=qzEl.querySelector('.tx'),qzOpts=qzEl.querySelector('.opts'),qzTm=qzE
 function qzType(text,cb){quiz.tw={full:text,i:0,cb,acc:0};qzTx.classList.add('cur');qzTx.textContent='';}
 function qzSay(text,cb){qzType(text,cb);}
 function startQuiz(){
-  lockOn=false;
+  lockOn=false;lockManualOff=false;
   let i;do{i=Math.floor(Math.random()*QUIZ.length);}while(i===quiz.lastQ&&QUIZ.length>1);quiz.lastQ=i;
   const q=QUIZ[i],idx=q.a.map((_,k)=>k);
   for(let k=idx.length-1;k>0;k--){const j=Math.floor(Math.random()*(k+1));[idx[k],idx[j]]=[idx[j],idx[k]];}
