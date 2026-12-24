@@ -1165,6 +1165,7 @@ addEventListener('keydown',e=>{
   }
   if(e.code==='Escape'){e.preventDefault();if(performance.now()-lockPausedAt<200)return;setPaused(!paused);return;} // тот же Esc, что отпустил курсор, не должен сразу закрыть меню
   if(paused)return;
+  if(quiz.state){const n={Digit1:0,Digit2:1,Digit3:2,Digit4:3,Numpad1:0,Numpad2:1,Numpad3:2,Numpad4:3}[e.code];if(n!==undefined&&n<quiz.opts.length)quizAnswer(n);return;}
   const b=settings.binds;
   if(!e.repeat){
     if(e.code===b.jump)jumpReq=true;
@@ -1224,6 +1225,7 @@ function resetWorld(){
   for(const b of [...boxes])if(b.breakable){scene.remove(b.mesh);boxes.splice(boxes.indexOf(b),1);}
   for(const c of crateDefs){block(c.x,c.z,c.w,c.d,c.h,c.color);boxes[boxes.length-1].breakable=true;}
   reviveEnemy();toast('Заново!');
+  startQuiz();
 }
 const hit=(x,z,y,yt)=>boxes.some(b=>y<b.top-0.01&&yt>b.minY+0.01&&x+S/2>b.minX&&x-S/2<b.maxX&&z+S/2>b.minZ&&z-S/2<b.maxZ);
 
@@ -1249,6 +1251,7 @@ function loop(t){
     if(sp.life<=0){scene.remove(sp.m);sp.m.material.dispose();sparks.splice(i,1);}
   }
   shield.visible=false;
+  if(quiz.state){quizTick(dt);renderer.render(scene,camera);requestAnimationFrame(loop);return;} // вступительный вопрос босса
   updateLock(dt);
   if(dead){
     deadT-=dt;
@@ -1398,7 +1401,147 @@ function loop(t){
   renderer.render(scene,camera);
   requestAnimationFrame(loop);
 }
+
+// ===== Вступление: босс задаёт вопрос по кибербезопасности (Cybersecurity Essentials). Верно — бой с 1-й фазы, неверно — сразу 2-я =====
+const QUIZ=[{"q": "Which cybersecurity weapon scans for use of default passwords, missing patches, open ports, misconfigurations, and active IP addresses?", "a": ["packet analyzers", "vulnerability scanners", "packet sniffers", "password crackers"], "c": 1}, {"q": "What type of security test uses simulated attacks to determine possible consequences of a real threat?", "a": ["penetration testing", "vulnerability scanning", "integrity checking", "network scanning"], "c": 0}, {"q": "Which statement describes a distributed denial of service attack?", "a": ["An attacker sends an enormous quantity of data that a server cannot handle.", "An attacker builds a botnet comprised of zombies.", "An attacker views network traffic to learn authentication credentials.", "One computer accepts data packets based on the MAC address of another computer."], "c": 1}, {"q": "Alice and Bob are using a digital signature to sign a document. What key should Alice use to sign the document so that Bob can make sure that the document came from Alice?", "a": ["public key from Bob", "private key from Alice", "username and password from Alice", "private key from Bob"], "c": 1}, {"q": "Which access control should the IT department use to restore a system back to its normal state?", "a": ["compensative", "preventive", "corrective", "detective"], "c": 2}, {"q": "Which role in a data governance program is responsible for compliance, assigning classifications, and determining access criteria for information assets?", "a": ["data controller", "data protection officer", "data owner", "data custodian"], "c": 2}, {"q": "What is the term used when a malicious party sends a fraudulent email disguised as being from a legitimate, trusted source?", "a": ["phishing", "Trojan", "backdoor", "vishing"], "c": 0}, {"q": "You have been asked to describe data validation to the data entry clerks in accounts receivable. Which of the following are good examples of strings, integers, and decimals?", "a": ["800-900-4560, 4040-2020-8978-0090, 01/21/2013", "male, $25.25, veteran", "female, 9866, $125.50", "yes/no 345-60-8745, TRF562"], "c": 2}, {"q": "A network administrator is checking the system logs and notices unusual connectivity tests to multiple well-known ports on a server. What kind of potential network attack could this indicate?", "a": ["access", "information theft", "reconnaissance", "denial of service"], "c": 2}, {"q": "What type of attack will make illegitimate websites higher in a web search result list?", "a": ["DNS poisoning", "browser hijacker", "spam", "SEO poisoning"], "c": 3}, {"q": "Which statement best describes a motivation of hacktivists?", "a": ["They are trying to show off their hacking skills.", "They are interested in discovering new exploits.", "They are curious and learning hacking skills.", "They are part of a protest group behind a political cause."], "c": 3}, {"q": "Which technology can be implemented as part of an authentication system to verify the identification of employees?", "a": ["a smart card reader", "SHA-1 hash", "a virtual fingerprint", "a Mantrap"], "c": 0}, {"q": "What Windows utility should be used to configure password rules and account lockout policies on a system that is not part of a domain?", "a": ["Active Directory Security tool", "Computer Management", "Local Security Policy tool", "Event Viewer security log"], "c": 2}, {"q": "An IT cybersecurity technician wants to conduct a layer-3 port scan and use decoy hosts on the same LAN to mask the scan source. Which tool should be used?", "a": ["Tripwire", "SIEM", "Nmap", "Superscan"], "c": 2}, {"q": "Which method is used by steganography to hide text in an image file?", "a": ["data obfuscation", "data masking", "least significant bit", "most significant bit"], "c": 2}, {"q": "What describes the protection provided by a fence that is 1 meter in height?", "a": ["It deters casual trespassers only.", "It prevents casual trespassers because of its height.", "The fence deters determined intruders.", "It offers limited delay to a determined intruder."], "c": 0}, {"q": "An organization allows employees to work from home two days a week. Which technology should be implemented to ensure data confidentiality as data is transmitted?", "a": ["SHS", "VLANS", "RAID", "VPN"], "c": 3}, {"q": "What is it called when an organization only installs applications that meet its guidelines, and administrators increase security by eliminating all other applications?", "a": ["asset availability", "asset identification", "asset classification", "asset standardization"], "c": 3}, {"q": "Why can ACLs give a false sense of security if overly relied upon as a network security technology?", "a": ["ACLs can be applied to network interfaces in one direction only.", "Packets are permitted by default when ACL statements don’t match.", "ACLs only log denied traffic, not permitted traffic.", "Attackers can determine which IP addresses, protocols, and ports are allowed by ACLs."], "c": 3}, {"q": "What is the function of the pass action on a Cisco IOS Zone-Based Policy Firewall?", "a": ["logging of rejected or dropped packets", "inspecting traffic between zones for traffic control", "tracking the state of connections between zones", "forwarding traffic from one zone to another"], "c": 3}, {"q": "Which algorithm will Windows use by default when a user intends to encrypt files and folders in an NTFS volume?", "a": ["RSA", "DES", "AES", "3DES"], "c": 2}, {"q": "Which website offers guidance on putting together a checklist to provide guidance on configuring and hardening operating systems?", "a": ["Internet Storm Center", "The Advanced Cyber Security Center", "The National Vulnerability Database website", "CERT"], "c": 2}, {"q": "A network administrator is trying to download a valid file from an internal server. However, the process triggers an alert on a NMS tool. What condition describes this alert?", "a": ["true positive", "false positive", "true negative", "false negative"], "c": 1}, {"q": "A network security engineer is examining the Zone-based Policy Firewall configuration on a Cisco router and observes the following output:", "a": ["It will apply default security policies to specified traffic class traffic members.", "It will cause all traffic that is not a member of the specified traffic class to be dropped.", "It ensures the logging of all traffic of the specified traffic class.", "It will apply stated-based traffic control to default traffic allowed to pass between specific zones."], "c": 1}, {"q": "What is an example of transaction data recorded by a network security monitoring tool?", "a": ["source and destination IP addresses of two network endpoints", "source and destination port numbers of two network endpoints", "the IP code for the protocol in use", "requests and replies between the two network endpoints"], "c": 3}, {"q": "Which is a Windows 10 feature that encrypts removable drives?", "a": ["Leafpad", "BitLocker To Go", "XProtect", "MRT"], "c": 1}, {"q": "A threat actor uses a Smurf attack to overwhelm a target host. What type of threat is this?", "a": ["TCP SYN flood attack", "MAC address spoofing attack", "Amplification and reflection attack", "UDP flood attack"], "c": 2}, {"q": "A cybersecurity specialist is working with the IT staff to establish an effective information security plan. Which combination of security principles forms the foundation of a security plan?", "a": ["confidentiality, integrity, and availability", "technologies, policies, and awareness", "secrecy, identify, and nonrepudiation", "encryption, authentication, and identification"], "c": 0}, {"q": "What is a significant factor in the high vulnerability of industrial and embedded systems?", "a": ["These systems often have numerous points of administrative access.", "Many devices in these systems have poor authentication and cannot be upgraded or patched.", "Improving the security of these often low-cost systems would increase the cost excessively.", "Many of these systems have deployed, which means that implementing security is expensive and time-consuming."], "c": 1}, {"q": "What device would be used as the third line of defense in a defense-in-depth approach?", "a": ["firewall", "edge router", "host", "internal router"], "c": 3}, {"q": "What actions are employed when configuring an IOS ZPF (Zone-Based Policy Firewall) for network traffic?", "a": ["policy-map", "zone pair", "class-map", "inspect action"], "c": 3}, {"q": "An audit revealed weak passwords, stolen credentials, and phishing attacks. What single measure can mitigate all these risks?", "a": ["Institute a password reset for all accounts", "Change the minimum password length rules", "Change password complexity rules", "Implement MFA"], "c": 3}, {"q": "Keeping data backups offsite is an example of which type of disaster recovery control?", "a": ["management", "preventive", "detective", "corrective"], "c": 1}, {"q": "What technology should you implement to ensure that an individual cannot later claim that he or she did not sign a given document?", "a": ["asymmetric encryption", "digital certificate", "digital signature", "HMAC"], "c": 2}, {"q": "What happens as the key length increases in an encryption application?", "a": ["Keyspace increases proportionally.", "Keyspace decreases exponentially.", "Keyspace decreases proportionally.", "Keyspace increases exponentially."], "c": 3}, {"q": "What is an attack vector as it relates to network security?", "a": ["a defense-in-depth approach to security", "a path by which a threat actor can gain access to an internal network device", "a particular section of a network design where security is applied", "a method of reverse engineering binary files"], "c": 1}, {"q": "The awareness and identification of vulnerabilities is a critical function of a cybersecurity specialist. Which of the following resources can be used to identify specific details about vulnerabilities?", "a": ["CVE national database", "NIST/NICE framework", "ISO/IEC 27000 model", "Infragard"], "c": 0}, {"q": "What is the result in the self zone if a router is the source or destination of traffic?", "a": ["Only traffic that is destined for the router is permitted.", "No traffic is permitted.", "All traffic is permitted.", "Only traffic that originates in the router is permitted."], "c": 2}, {"q": "Passwords, passphrases, and PINs are examples of which security term?", "a": ["authorization", "access", "authentication", "identification"], "c": 2}, {"q": "Which type of cybercriminal attack would interfere with established network communication through the use of constructed packets so that the packets look like they are part of the normal communication?", "a": ["packet sniffing", "DNS spoofing", "packet forgery", "rogue Wi-Fi AP"], "c": 2}, {"q": "What is the purpose of mobile device management (MDM) software?", "a": ["It is used to implement security policies, setting, and software configurations on mobile devices.", "It is used by threat actors to penetrate the system.", "It is used to identify potential mobile device vulnerabilities.", "It is used to create a security policy."], "c": 0}, {"q": "What is the motivation of a white hat attacker?", "a": ["fine tuning network devices to improve their performance and efficiency", "studying operating systems of various platforms to develop a new system", "taking advantage of any vulnerability for illegal personal gain", "discovering weaknesses of networks and systems to improve the security level of these systems"], "c": 3}, {"q": "Which meta-feature element in the Diamond Model describes information gained by the adversary?", "a": ["methodology", "resources", "results", "direction"], "c": 2}, {"q": "The manager of a new data center requisitions magnetic door locks. The locks will require employees to swipe an ID card to open. Which type of security control is being implemented?", "a": ["corrective", "compensative", "recovery", "preventive"], "c": 3}, {"q": "What is an example of early warning systems that can be used to thwart cybercriminals?", "a": ["Infragard", "ISO/IEC 27000 program", "Honeynet project", "CVE database"], "c": 2}, {"q": "A cybersecurity analyst is going to verify security alerts using the Security Onion. Which tool should the analyst visit first?", "a": ["Sguil", "Bro", "ELK", "CapME"], "c": 0}, {"q": "A user has a large amount of data that needs to be kept confidential. Which algorithm would best meet this requirement?", "a": ["3DES", "ECC", "RSA", "Diffie-Hellman"], "c": 0}, {"q": "Which technology can be used to protect VoIP against eavesdropping?", "a": ["ARP", "encrypted voice messages", "strong authentication", "SSH"], "c": 1}, {"q": "Which type of cybercriminal is the most likely to create malware to compromise an organization by stealing credit card information?", "a": ["white hat hackers", "black hat hackers", "gray hat hackers", "script kiddies"], "c": 1}, {"q": "Which security organization maintains a list of common vulnerabilities and exposures (CVE) and is used by prominent security organizations?", "a": ["SANS", "MITRE", "CIS", "SecurityNewsWire"], "c": 1}, {"q": "Which technology can be used to ensure data confidentiality?", "a": ["hashing", "identity management", "encryption", "RAID"], "c": 2}, {"q": "Why could network Syslog servers be a target for threat actors?", "a": ["Syslog servers could contain information that could lead to the detection of an exploit by a hacker.", "Syslog servers contain configurations and passwords for all devices on the network.", "Syslog data could be encrypted by the attacker and used as ransomware.", "Syslog servers are usually not installed behind a firewall."], "c": 0}, {"q": "What type of attack has an organization experienced when an employee installs an unauthorized device on the network to view network traffic?", "a": ["sniffing", "spoofing", "phishing", "spamming"], "c": 0}, {"q": "A company is developing security policies. Which security policy would address the rules that determine access to and use of network resources and define the consequences of policy violations?", "a": ["acceptable use policy", "data policy", "password policy", "remote access policy"], "c": 0}, {"q": "There are many environments that require five nines, but a five nines environment may be cost prohibitive. What is one example of where the five nines environment might be cost prohibitive?", "a": ["department stores at the local mall", "the front office of a major league sports team", "the U.S. Department of Education", "the New York Stock Exchange"], "c": 3}, {"q": "Which hashing technology requires keys to be exchanged?", "a": ["salting", "AES", "HMAC", "MD5"], "c": 2}, {"q": "What is an example of a privilege escalation attack?", "a": ["A DDoS attack is launched against a government server and causes the server to crash.", "A port scanning attack finds that the FTP service is running on a server that allows anonymous access.", "A threat actor sends an email to an IT manager to request the root access.", "A threat actor performs an access attack and gains the administrator password"], "c": 3}, {"q": "What is the investigator attempting to prove about the USB drive when the evidence is submitted in court?", "a": ["The data in the image is an exact copy and nothing has been altered by the process.", "An exact copy cannot be made of a device.", "The investigator found a USB drive and was able to make a copy of it.", "The data is all there."], "c": 0}, {"q": "Which data state is maintained in NAS and SAN services?", "a": ["stored data", "data in-transit", "encrypted data", "data in-process"], "c": 0}, {"q": "Which Windows log contains information about installations of software, including Windows updates?", "a": ["system logs", "security logs", "application logs", "setup logs"], "c": 3}];
+const quiz={state:null,t:0,q:null,opts:[],ci:0,left:0,lastQ:-1,tw:null,answered:false,shake:0,camA:0};
+{
+  const st=document.createElement('style');
+  st.textContent=`
+  #qz{position:fixed;inset:0;pointer-events:none;display:none;z-index:30;font-family:system-ui,sans-serif}
+  #qz .bar{position:absolute;left:0;right:0;height:0;background:#000;transition:height .8s cubic-bezier(.2,.8,.2,1)}
+  #qz .bar.t{top:0}#qz .bar.b{bottom:0}
+  #qz.on .bar{height:9vh}
+  #qz .vig{position:absolute;inset:0;background:radial-gradient(ellipse at center,transparent 45%,rgba(120,0,20,.0) 100%);transition:background .3s}
+  #qz.bad .vig{background:radial-gradient(ellipse at center,rgba(255,0,40,.15) 20%,rgba(160,0,20,.75) 100%)}
+  #qz.good .vig{background:radial-gradient(ellipse at center,rgba(80,255,160,.08) 30%,rgba(0,120,80,.5) 100%)}
+  #qz .box{position:absolute;left:50%;bottom:11vh;width:min(820px,94vw);transform:translate(-50%,40px);opacity:0;transition:transform .6s cubic-bezier(.2,.9,.2,1),opacity .5s;
+    background:linear-gradient(180deg,rgba(24,10,22,.92),rgba(10,6,14,.95));border:2px solid #ff3355;border-radius:14px;padding:16px 20px 14px;color:#fff;box-shadow:0 0 40px rgba(255,30,70,.35),inset 0 0 30px rgba(255,30,70,.12);pointer-events:auto}
+  #qz.show .box{transform:translate(-50%,0);opacity:1}
+  #qz .nm{font-weight:800;letter-spacing:3px;color:#ff5a78;font-size:15px;margin-bottom:6px;display:flex;align-items:center;gap:8px}
+  #qz .nm i{width:10px;height:10px;background:#ff1133;border-radius:2px;box-shadow:0 0 12px #ff1133;animation:qp 1s infinite}
+  @keyframes qp{50%{opacity:.3;transform:scale(.7)}}
+  #qz .tx{font-size:19px;line-height:1.35;min-height:52px;text-shadow:0 1px 3px #000}
+  #qz .tx.cur::after{content:"▌";animation:qb .6s steps(1) infinite;color:#ff5a78}
+  @keyframes qb{50%{opacity:0}}
+  #qz .opts{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+  #qz .o{display:flex;gap:10px;align-items:center;text-align:left;font-size:15px;line-height:1.25;color:#fff;background:rgba(255,255,255,.07);border:1.5px solid rgba(255,255,255,.25);border-radius:10px;padding:9px 11px;cursor:pointer;
+    opacity:0;transform:translateX(-24px);transition:background .15s,border-color .15s,transform .15s}
+  #qz .o.in{opacity:1;transform:none;transition:opacity .35s,transform .35s,background .15s,border-color .15s}
+  #qz .o:hover{background:rgba(255,80,110,.2);border-color:#ff5a78;transform:scale(1.02)}
+  #qz .o b{flex:none;width:26px;height:26px;border-radius:6px;background:#ff3355;display:grid;place-items:center;font-size:14px}
+  #qz .o.ok{background:rgba(40,200,120,.4);border-color:#3dffa0;animation:qok .5s 2}
+  #qz .o.no{background:rgba(255,30,60,.4);border-color:#ff3355;animation:qno .4s}
+  #qz .o.dim{opacity:.35}
+  @keyframes qok{50%{transform:scale(1.05);box-shadow:0 0 22px #3dffa0}}
+  @keyframes qno{25%{transform:translateX(-8px)}75%{transform:translateX(8px)}}
+  #qz .tm{height:6px;background:#0008;border-radius:4px;margin-top:10px;overflow:hidden}
+  #qz .tm div{height:100%;width:100%;background:linear-gradient(90deg,#ff3355,#ffb347)}
+  #qz .hint{font-size:12px;opacity:.6;text-align:right;margin-top:4px}
+  @media(max-width:640px){#qz .opts{grid-template-columns:1fr}}`;
+  document.head.appendChild(st);
+}
+const qzEl=document.createElement('div');qzEl.id='qz';
+qzEl.innerHTML='<div class="vig"></div><div class="bar t"></div><div class="bar b"></div><div class="box"><div class="nm"><i></i>NTOLENDI</div><div class="tx cur"></div><div class="opts"></div><div class="tm"><div></div></div><div class="hint">Выбери ответ: клик или клавиши 1–4</div></div>';
+document.body.appendChild(qzEl);
+const qzTx=qzEl.querySelector('.tx'),qzOpts=qzEl.querySelector('.opts'),qzTm=qzEl.querySelector('.tm div'),qzTmBox=qzEl.querySelector('.tm'),qzHint=qzEl.querySelector('.hint');
+function qzType(text,cb){quiz.tw={full:text,i:0,cb,acc:0};qzTx.classList.add('cur');qzTx.textContent='';}
+function qzSay(text,cb){qzType(text,cb);}
+function startQuiz(){
+  lockOn=false;
+  let i;do{i=Math.floor(Math.random()*QUIZ.length);}while(i===quiz.lastQ&&QUIZ.length>1);quiz.lastQ=i;
+  const q=QUIZ[i],idx=q.a.map((_,k)=>k);
+  for(let k=idx.length-1;k>0;k--){const j=Math.floor(Math.random()*(k+1));[idx[k],idx[j]]=[idx[j],idx[k]];}
+  quiz.q=q;quiz.opts=idx.map(k=>q.a[k]);quiz.ci=idx.indexOf(q.c);
+  quiz.state='intro';quiz.t=0;quiz.said=false;quiz.wait=0;quiz.p2=false;quiz.ok=false;quiz.answered=false;quiz.tw=null;quiz.shake=0;quiz.camA=Math.random()*6.28;
+  qzOpts.innerHTML='';qzTx.textContent='';qzTmBox.style.visibility='hidden';qzHint.style.visibility='hidden';
+  qzEl.classList.remove('bad','good','show');qzEl.style.display='block';void qzEl.offsetWidth;qzEl.classList.add('on');
+  hpBar.style.display='none';
+  for(const sl of slashes)scene.remove(sl.m);slashes.length=0;events.length=0;
+  brain.y=16;brain.crouch=0;
+}
+function qzShowOptions(){
+  qzOpts.innerHTML='';
+  quiz.opts.forEach((t,k)=>{
+    const b=document.createElement('button');b.className='o';const nb=document.createElement('b');nb.textContent=k+1;const sp=document.createElement('span');sp.textContent=t;b.appendChild(nb);b.appendChild(sp);
+    b.onclick=()=>quizAnswer(k);qzOpts.appendChild(b);
+    setTimeout(()=>b.classList.add('in'),120+k*140);
+  });
+  qzTmBox.style.visibility='visible';qzHint.style.visibility='visible';
+  quiz.state='ask';quiz.left=25;
+}
+function quizAnswer(k){
+  if(quiz.state!=='ask'||quiz.answered)return;
+  quiz.answered=true;quiz.state='result';quiz.t=0;
+  const ok=k===quiz.ci;quiz.ok=ok;
+  [...qzOpts.children].forEach((b,j)=>{b.style.pointerEvents='none';if(j===quiz.ci)b.classList.add('ok');else if(j===k)b.classList.add('no');else b.classList.add('dim');});
+  qzTmBox.style.visibility='hidden';qzHint.style.visibility='hidden';
+  qzEl.classList.add(ok?'good':'bad');
+  const bp=new V3(EN.x,2.4,EN.z);
+  if(ok){
+    qzSay('Хм... Верно. Ты достоин боя. Посмотрим, как ты владеешь клинком!');
+    blockFlash(bp,70,1.4);hitStop=0.12;bossStagger=0.45;bossKick.set(0,0,-1);brain.crouch=1;
+  }else{
+    qzSay(k<0?'Время вышло! Слабость наказуема... Узри мою истинную силу!':'Неверно! Ты разбудил мою ярость!');
+    quiz.shake=0.9;blockFlash(bp,50,1.2);
+  }
+}
+function quizFinish(phase){
+  quiz.state=null;qzEl.classList.remove('show','on','bad','good');
+  setTimeout(()=>{if(!quiz.state)qzEl.style.display='none';},900);
+  brain.crouch=0;brain.y=0;brain.recover=0.5;events.length=0;nextPlan=atkClock+2.5;
+  updHp();
+  toast(phase===1?'Бой начинается!':'Вторая стадия — бой!');
+  setTimeout(()=>toast('Кликни по экрану, чтобы управлять'),2100);
+}
+function quizTick(dt){
+  quiz.t+=dt;const p=player.position;
+  const cam=camera.position;
+  // печатающийся текст
+  if(quiz.tw){const w=quiz.tw;w.acc+=dt*52;while(w.acc>=1&&w.i<w.full.length){w.i++;w.acc-=1;}
+    qzTx.textContent=w.full.slice(0,w.i);
+    if(w.i>=w.full.length){const cb=w.cb;quiz.tw=null;qzTx.classList.remove('cur');if(cb)cb();}}
+  if(quiz.state==='intro'){
+    // босс падает с неба, ударная волна, затем говорит
+    const k=Math.min(1,quiz.t/1.4),e=k*k;
+    const prevY=brain.y;brain.y=16*(1-e);
+    if(prevY>0.05&&brain.y<=0.05){brain.y=0;blockFlash(new V3(EN.x,0.3,EN.z),90,1.7);waveT=0.0001;hitStop=0.18;quiz.shake=0.7;}
+    if(quiz.t>1.5&&!quiz.tw&&!quiz.said){quiz.said=true;qzEl.classList.add('show');
+      qzSay('Смертный... Ты пришёл бросить вызов мне? Тогда ответь на мой вопрос.',()=>{quiz.wait=0.6;});}
+    if(quiz.wait>0){quiz.wait-=dt;if(quiz.wait<=0){quiz.wait=0;qzSay(quiz.q.q,qzShowOptions);}}
+  }
+  if(quiz.state==='ask'){
+    quiz.left-=dt;qzTm.style.width=Math.max(0,quiz.left/25*100)+'%';
+    if(quiz.left<6)qzTm.style.filter='brightness('+(1+0.5*Math.sin(quiz.t*14))+')';
+    if(quiz.left<=0)quizAnswer(-1);
+  }
+  if(quiz.state==='result'){
+    if(quiz.ok){if(quiz.t>2.3&&!quiz.tw)quizFinish(1);}
+    else{
+      if(quiz.t>1.6&&!quiz.p2){quiz.p2=true;qzEl.classList.remove('show');startPhase2(new V3(EN.x,2.4,EN.z));}
+      if(quiz.p2&&bossTrans<=0&&quiz.t>2.4){quiz.p2=false;quizFinish(2);}
+    }
+  }
+  quiz.said=quiz.state==='intro'?quiz.said:true;
+  // босс
+  if(bossTrans>0){updateTransition(dt,p);}
+  else{
+    bossStagger=Math.max(0,bossStagger-dt*(quiz.ok?0.4:1));
+    enemyModel.rotation.y=Math.atan2(cam.x-EN.x,cam.z-EN.z);
+    animateEnemy(dt,quiz.state==='ask'&&quiz.left<5);
+    if(quiz.state==='ask')eArmL.rotation.x=eArmR.rotation.x=-0.7+0.1*Math.sin(quiz.t*3); // «задумчиво» поднимает руки
+  }
+  // кинематографичная камера: медленный облёт, к вопросу — наезд
+  quiz.camA+=dt*0.22;
+  const push=quiz.state==='intro'?1-Math.min(1,quiz.t/1.6)*0.45:0.55;
+  const r=26*push+4*(bossScale-1),hgt=3.2+2.2*Math.sin(quiz.camA*0.7);
+  let cx=EN.x+Math.sin(quiz.camA)*r,cz=EN.z+Math.cos(quiz.camA)*r,cy=hgt+(quiz.state==='intro'?brain.y*0.25:0);
+  if(quiz.shake>0){quiz.shake=Math.max(0,quiz.shake-dt);const m=quiz.shake*0.6;cx+=rnd(-m,m);cy+=rnd(-m,m);cz+=rnd(-m,m);}
+  camera.position.set(cx,cy,cz);camera.lookAt(EN.x,2.6+brain.y*0.4,EN.z);
+  updateBodies(dt);
+}
 updHp();
+startQuiz();
 requestAnimationFrame(loop);
 </script>
 </body>
