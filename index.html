@@ -2363,6 +2363,25 @@ function startP3(){
   flashEl.style.display='block';flashEl.style.opacity='1';flashEl.style.transition='none';void flashEl.offsetWidth;flashEl.style.transition='opacity .6s';flashEl.style.opacity='0';
   A.sfx('hit');A.sfx('death');hpBar.style.display='none';
 }
+function p3Cam(dt,tx,tz){   // кинематографичная камера: за спиной игрока, лицом к точке появления двойника
+  const p=player.position;let dy=Math.atan2(-(tx-p.x),-(tz-p.z))-yaw;dy=Math.atan2(Math.sin(dy),Math.cos(dy));yaw+=dy*Math.min(1,dt*6);
+  const D=settings.camDist;camera.position.set(p.x+Math.sin(yaw)*Math.cos(pitch)*D,p.y+Math.sin(pitch)*D,p.z+Math.cos(yaw)*Math.cos(pitch)*D);camera.lookAt(p.x,1.3,p.z);
+}
+function p3Rift(){
+  const x=p3.to.x,z=p3.to.z,all=[];
+  const faceY=Math.atan2(player.position.x-x,player.position.z-z);
+  const rift=new THREE.Mesh(new THREE.PlaneGeometry(3,6.6),new THREE.MeshBasicMaterial({color:0x000000,side:THREE.DoubleSide}));
+  const glow=new THREE.Mesh(new THREE.PlaneGeometry(3,6.6),new THREE.MeshBasicMaterial({color:0x66b8ff,transparent:true,opacity:0.6,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide}));
+  for(const o of[rift,glow]){o.position.set(x,3.0,z);o.rotation.y=faceY;o.visible=false;o.scale.set(0.001,1,1);scene.add(o);all.push(o);}
+  glow.position.addScaledVector(new V3(Math.sin(faceY),0,Math.cos(faceY)),-0.05);rift.position.addScaledVector(new V3(Math.sin(faceY),0,Math.cos(faceY)),0.02);
+  const lines=[];
+  for(let i=0;i<9;i++){   // линии «рассекающего удара» вокруг точки появления
+    const L=rnd(7,13),m=new THREE.Mesh(new THREE.BoxGeometry(0.07,0.07,L),new THREE.MeshBasicMaterial({color:i%3===0?0xffffff:0x7cc4ff,transparent:true,opacity:1,blending:THREE.AdditiveBlending,depthWrite:false}));
+    m.position.set(x+rnd(-2.5,2.5),rnd(0.8,3.6),z+rnd(-2.5,2.5));m.rotation.set(rnd(-0.9,0.9),rnd(0,Math.PI),rnd(-1.2,1.2));m.visible=false;scene.add(m);all.push(m);
+    lines.push({m,ts:i*0.045+(i>5?0.2:0),fired:false});
+  }
+  p3.fx={rift,glow,lines,all,x,z,opened:false};
+}
 function p3Tick(dt){
   p3.t+=dt;const R0=renderer.domElement;
   if(p3.state==='crack'){
@@ -2374,24 +2393,40 @@ function p3Tick(dt){
       flashEl.style.transition='none';flashEl.style.opacity='0.9';void flashEl.offsetWidth;flashEl.style.transition='opacity .8s';flashEl.style.opacity='0';
       A.sfx('hit');A.sfx('roar');A.sfx('dust');
       // двойник вылетает из экрана: стартует у камеры и по дуге приземляется перед игроком
-      const p=player.position,fx=-Math.sin(yaw),fz=-Math.cos(yaw);let lx=p.x+fx*14,lz=p.z+fz*14;
+      const p=player.position,fx=-Math.sin(yaw),fz=-Math.cos(yaw);let lx=p.x+fx*12,lz=p.z+fz*12;
       const rr=Math.hypot(lx,lz),mr=R-3;if(rr>mr){lx*=mr/rr;lz*=mr/rr;}
       for(let tries=0;tries<12&&hit(lx,lz,0,PH);tries++){lx+=rnd(-3,3);lz+=rnd(-3,3);}
-      p3.from=camera.position.clone();p3.to=new V3(lx,0,lz);
-      rv.x=lx;rv.z=lz;rv.face=Math.atan2(p.x-lx,p.z-lz);rv.state='idle';rv.mvx=rv.mvz=0;rvRoot.visible=true;
-      p3.state='burst';p3.t=0;
+      p3.to=new V3(lx,0,lz);
+      rv.x=lx;rv.z=lz;rv.face=Math.atan2(p.x-lx,p.z-lz);rv.state='idle';rv.mvx=rv.mvz=0;rvRoot.visible=false;
+      p3Rift();p3.state='burst';p3.t=0;
     }
   }else if(p3.state==='burst'){
-    const k=Math.min(1,p3.t/1.0);
-    const x=p3.from.x+(p3.to.x-p3.from.x)*k,z=p3.from.z+(p3.to.z-p3.from.z)*k,y=p3.from.y*(1-k*k)+0.85*k*k+Math.sin(k*Math.PI)*3;
-    rvRoot.position.set(x,y,z);rvRoot.rotation.set(0.9*(1-k),Math.atan2(player.position.x-x,player.position.z-z),0);
-    rvAnimate(0);rvRoot.position.set(x,y,z);rvRoot.rotation.x=0.9*(1-k);
-    if(k>=1){
-      rvRoot.rotation.x=0;blockFlash(new V3(rv.x,0.4,rv.z),80,2);waveT=0.0001;hitStop=0.12;A.sfx('hit');A.sfx('dust');
+    // «Рассечение пространства»: воздух режут светящиеся линии, раскрывается разлом, и двойник выходит из него
+    const t=p3.t,F=p3.fx;p3Cam(Math.max(dt,0.016),F.x,F.z);
+    for(const l of F.lines){
+      if(t<l.ts){l.m.visible=false;continue;}
+      if(!l.fired){l.fired=true;A.sfx('slash');blockFlash(l.m.position.clone(),6,0.6);}
+      const k=(t-l.ts)/0.7;l.m.visible=k<1;
+      l.m.material.opacity=Math.max(0,1-k);const th=1+Math.max(0,1-k*4)*4;l.m.scale.set(th,th,1);
+    }
+    const ok=Math.min(1,Math.max(0,(t-0.45)/0.45)),ck=Math.min(1,Math.max(0,(t-1.7)/0.4)),w=Math.max(0.001,ok*(1-ck));
+    if(t>=0.45&&!F.opened){F.opened=true;A.sfx('vac');A.sfx('hit');hitStop=0.08;blockFlash(new V3(F.x,2.4,F.z),50,1.6);}
+    F.rift.scale.set(w,1,1);F.glow.scale.set(w+0.1*Math.min(1,w*8),1.03,1);F.rift.visible=F.glow.visible=ok>0&&ck<1;
+    F.glow.material.opacity=0.55+0.25*Math.sin(t*40);
+    if(t>=1.2){
+      rvRoot.visible=true;const q=Math.min(1,(t-1.2)/0.8),e=q*q*(3-2*q),dx=player.position.x-F.x,dz=player.position.z-F.z,dl=Math.hypot(dx,dz)||1;
+      rv.x=F.x+dx/dl*3.4*e;rv.z=F.z+dz/dl*3.4*e;rv.face=Math.atan2(dx,dz);rv.state='idle';rv.mvx=q<1?6:0;rv.mvz=0;
+      rvAnimate(dt);
+    }
+    if(t>=2.1){
+      for(const o of F.all)scene.remove(o);p3.fx=null;rv.mvx=0;rvAnimate(dt);
+      blockFlash(new V3(rv.x,1.2,rv.z),60,1.6);hitStop=0.1;A.sfx('hit');A.sfx('dust');
       p3.state='intro';p3.t=0;p3.l2=false;rv.state='taunt';rv.t=0;say('Неужели ты думал, что всё так просто? Ведь в конце концов твой главный враг...',1.0);
     }
   }else if(p3.state==='intro'){
     rv.t=p3.t;rvAnimate(dt);
+    if(p3.t>=4.2&&!p3.l2){p3.l2=true;say('...это ты сам.',1.8,true);A.sfx('hit');A.sfx('roar');hitStop=0.1;}   // второй «слайд»: главный враг — ты сам
+    p3Cam(dt,rv.x,rv.z);
     if(p3.t>=4.2&&!p3.l2){p3.l2=true;say('...это ты сам.',1.8,true);A.sfx('hit');A.sfx('roar');hitStop=0.1;}   // второй «слайд»: главный враг — ты сам
     {const p=player.position,tx=rv.x-p.x,tz=rv.z-p.z;let dy=Math.atan2(-tx,-tz)-yaw;dy=Math.atan2(Math.sin(dy),Math.cos(dy));yaw+=dy*Math.min(1,dt*4);
      const D=settings.camDist;camera.position.set(p.x+Math.sin(yaw)*Math.cos(pitch)*D,p.y+Math.sin(pitch)*D,p.z+Math.cos(yaw)*Math.cos(pitch)*D);camera.lookAt(p.x,0.9,p.z);}
@@ -2410,6 +2445,7 @@ function finishGame(){
   if(godMode)cheatRun=true;if(!cheatRun)hallAdd(playerName);setPaused(true);showCredits();
 }
 function p3Reset(){
+  if(p3.fx){for(const o of p3.fx.all)scene.remove(o);p3.fx=null;}
   endChoke();tkBox.style.display='none';p3.cap=null;capEl.style.display='none';rv.y=0;rv.vy=0;rv.air=false;rv.cd.tk=4;rv.cd.jump=2;rv.jx=rv.jz=0;
   p3.on=false;p3.state=null;rvRoot.visible=false;rvRoot.scale.set(1,1,1);rvLight.intensity=1.3;rv.state='idle';
   if(crk)crk.style.display='none';flashEl.style.display='none';if(renderer.domElement.style)renderer.domElement.style.transform='';
