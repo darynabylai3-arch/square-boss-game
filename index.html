@@ -538,6 +538,7 @@ function partialCut(q,line,fwd){
 }
 
 // ===== Босс получает удары: здоровье, реакция, красивая вспышка клинка =====
+const gfx={items:[],shake:0};
 const grab={kind:'net',sl:0,head:0,rival:false,state:null,t:0,n:0,clock:0,last:-99,from:new THREE.Vector3(),hold:new THREE.Vector3(),to:new THREE.Vector3()};   // захват: босс хватает того, кто бьёт вплотную 4+ раз
 const p3={on:false,state:null,t:0,clock:0,parts:[],shards:[],cap:null,choke:{on:false,t:0,m:0,x:0,z:0,y0:0}};   // 3-я фаза: двойник игрока
 const rv={hp:14,max:14,x:0,z:0,y:0,vy:0,jx:0,jz:0,air:false,jumpAtk:false,face:0,mvx:0,mvz:0,state:'idle',t:0,blockT:0,dashT:0,dx:0,dz:0,strikeDone:false,castDone:false,walk:0,cd:{atk:1,cast:1.5,dash:1,block:0,tk:4,jump:2}};
@@ -1634,7 +1635,7 @@ function updateDummy(dt){
   dummyMats.forEach(m=>m.emissive.setHex(dummy.flash>0?0x555555:0x000000));
 }
 function resetWorld(){
-  p3Reset();cheatRun=godMode;grab.state=null;grab.n=0;grab.head=0;grab.kind='net';grab.last=-99;player.rotation.x=0;
+  p3Reset();cheatRun=godMode;clearGfx();grab.state=null;grab.n=0;grab.head=0;grab.kind='net';grab.last=-99;player.rotation.x=0;
   respawn();
   for(const b of bodies)scene.remove(b.mesh);bodies.length=0;
   for(const b of [...boxes])if(b.breakable){scene.remove(b.mesh);boxes.splice(boxes.indexOf(b),1);}
@@ -1821,10 +1822,11 @@ function loop(t){
     grab.clock+=dt;
   }
   else{grab.clock+=dt;if(p3.choke.on)updateChoke(dt);}
-  updateEnemy(dt);updateRival(dt);updateBodies(dt);
+  updateEnemy(dt);updateRival(dt);updateBodies(dt);updGfx(dt);
   sun.position.set(p.x+10,p.y+20,p.z+8);sun.target.position.set(p.x,0,p.z);
   const D=settings.camDist;
   camera.position.set(p.x+Math.sin(yaw)*Math.cos(pitch)*D, p.y+Math.sin(pitch)*D, p.z+Math.cos(yaw)*Math.cos(pitch)*D);
+  if(gfx.shake>0){gfx.shake=Math.max(0,gfx.shake-dt);const m=gfx.shake*0.9;camera.position.x+=rnd(-m,m);camera.position.y+=rnd(-m,m)*0.7;camera.position.z+=rnd(-m,m);}
   camera.lookAt(p.x,0.9,p.z);
   renderer.render(scene,camera);
   requestAnimationFrame(loop);
@@ -2095,6 +2097,61 @@ function grabTarget(){
   }
   return new THREE.Vector3(ux*20,0,uz*20);
 }
+// эффекты разлома земли: трещины-декаль, ударная волна, вздыбленные плиты, летящие обломки, тряска камеры
+const crackTex=(()=>{
+  const c=document.createElement('canvas');c.width=c.height=512;const g=c.getContext('2d');g.translate(256,256);g.lineCap='round';g.lineJoin='round';
+  const rays=[];
+  for(let i=0;i<13;i++){
+    let a=i/13*6.283+Math.random()*0.35,x=0,y=0;const pts=[[0,0]],len=170+Math.random()*80,seg=9;
+    for(let j=1;j<=seg;j++){a+=(Math.random()-0.5)*0.55;const st=len/seg*(0.7+Math.random()*0.6);x+=Math.cos(a)*st;y+=Math.sin(a)*st;pts.push([x,y]);
+      if(j>2&&Math.random()<0.4){rays.push([[x,y],[x+Math.cos(a+(Math.random()<.5?1:-1)*0.8)*60*Math.random()+20,y+Math.sin(a+0.8)*50*Math.random()+10]]);}}
+    rays.push(pts);
+  }
+  const draw=(w,col)=>{g.strokeStyle=col;g.lineWidth=w;for(const r of rays){g.beginPath();g.moveTo(r[0][0],r[0][1]);for(let k=1;k<r.length;k++)g.lineTo(r[k][0],r[k][1]);g.stroke();}};
+  draw(15,'rgba(255,110,30,0.35)');draw(8,'rgba(255,150,60,0.8)');draw(4,'#050408');
+  const rg=g.createRadialGradient(0,0,0,0,0,60);rg.addColorStop(0,'rgba(8,6,12,0.95)');rg.addColorStop(1,'rgba(8,6,12,0)');g.fillStyle=rg;g.beginPath();g.arc(0,0,60,0,6.283);g.fill();
+  const t=new THREE.CanvasTexture(c);return t;
+})();
+const rubbleGeo=new THREE.BoxGeometry(1,1,1);
+function groundBreak(x,z,big){
+  const S=bossScale*big;
+  const mat=new THREE.MeshBasicMaterial({map:crackTex,transparent:true,depthWrite:false,opacity:1,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});
+  const dec=new THREE.Mesh(new THREE.PlaneGeometry(1,1),mat);dec.rotation.x=-Math.PI/2;dec.rotation.z=Math.random()*6.28;dec.position.set(x,0.05,z);dec.scale.set(0.5,0.5,1);scene.add(dec);
+  gfx.items.push({k:'crack',m:dec,t:0,R:15*S,life:9});
+  const ring=new THREE.Mesh(new THREE.RingGeometry(0.85,1,56),new THREE.MeshBasicMaterial({color:0xffc890,transparent:true,opacity:0.95,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide}));
+  ring.rotation.x=-Math.PI/2;ring.position.set(x,0.12,z);scene.add(ring);gfx.items.push({k:'ring',m:ring,t:0,R:20*S,life:0.6});
+  for(let i=0;i<9;i++){   // вздыбленные плиты вокруг места удара
+    const a=i/9*6.283+Math.random()*0.5,r=(2.2+Math.random()*2.6)*S,w=(1.6+Math.random()*1.4)*S;
+    const m=new THREE.Mesh(rubbleGeo,new THREE.MeshStandardMaterial({color:0x5a5966,roughness:0.9}));m.castShadow=true;
+    m.scale.set(w,0.5*S,w*0.8);m.position.set(x+Math.cos(a)*r,0,z+Math.sin(a)*r);m.rotation.set(0,Math.random()*6.28,0);scene.add(m);
+    gfx.items.push({k:'slab',m,t:0,tilt:new V3(Math.cos(a)*(0.35+Math.random()*0.3),0,Math.sin(a)*(0.35+Math.random()*0.3)).multiplyScalar(-1),life:5.5,y0:0.15*S});
+  }
+  const n=Math.floor(26*Math.min(1.4,big));
+  for(let i=0;i<n;i++){   // обломки
+    const a=Math.random()*6.283,r=Math.random()*3.2*S,sz=(0.25+Math.random()*0.7)*S;
+    const m=new THREE.Mesh(rubbleGeo,new THREE.MeshStandardMaterial({color:i%4===0?0x2a2832:0x6a6978,roughness:1}));m.castShadow=true;m.scale.set(sz,sz*(0.6+Math.random()*0.6),sz);
+    m.position.set(x+Math.cos(a)*r,0.3,z+Math.sin(a)*r);scene.add(m);
+    const sp=(5+Math.random()*10)*Math.min(1.3,big);
+    gfx.items.push({k:'rub',m,v:new V3(Math.cos(a)*sp*0.6,10+Math.random()*13*big,Math.sin(a)*sp*0.6),w:new V3(Math.random()*8-4,Math.random()*8-4,Math.random()*8-4),t:0,life:2.6+Math.random()*1.2,sz});
+  }
+  gfx.shake=Math.max(gfx.shake,0.45*big+0.15);
+}
+function updGfx(dt){
+  for(let i=gfx.items.length-1;i>=0;i--){
+    const o=gfx.items[i];o.t+=dt;let done=false;
+    if(o.k==='crack'){const k=Math.min(1,o.t/0.22),e=1-Math.pow(1-k,3);o.m.scale.set(o.R*(0.25+0.75*e),o.R*(0.25+0.75*e),1);o.m.material.opacity=o.t>o.life-2?Math.max(0,(o.life-o.t)/2):1;done=o.t>=o.life;}
+    else if(o.k==='ring'){const k=o.t/o.life;o.m.scale.set(1+o.R*k,1+o.R*k,1);o.m.material.opacity=0.95*(1-k);done=k>=1;}
+    else if(o.k==='slab'){const k=Math.min(1,o.t/0.18),e=1-Math.pow(1-k,3);o.m.position.y=o.y0*e*3;o.m.rotation.x=o.tilt.z*e;o.m.rotation.z=-o.tilt.x*e;
+      if(o.t>o.life-1.2){o.m.position.y-=(o.t-(o.life-1.2))*1.5;}done=o.t>=o.life;}
+    else{o.v.y-=34*dt;o.m.position.addScaledVector(o.v,dt);o.m.rotation.x+=o.w.x*dt;o.m.rotation.y+=o.w.y*dt;o.m.rotation.z+=o.w.z*dt;
+      if(o.m.position.y<o.sz*0.3){o.m.position.y=o.sz*0.3;if(o.v.y<-4){o.v.y*=-0.35;o.v.x*=0.6;o.v.z*=0.6;}else{o.v.set(0,0,0);o.w.multiplyScalar(0);}}
+      if(o.t>o.life-0.6)o.m.scale.multiplyScalar(0.9);done=o.t>=o.life;}
+    if(done){scene.remove(o.m);if(o.m.material)o.m.material.dispose();gfx.items.splice(i,1);}
+  }
+}
+function clearGfx(){for(const o of gfx.items){scene.remove(o.m);if(o.m.material)o.m.material.dispose();}gfx.items.length=0;gfx.shake=0;}
+const _hp=new V3();
+function handPos(){enemyModel.updateMatrixWorld(true);return eArmR.localToWorld(_hp.set(0,-1.15,0));}
 function grabEdge(){   // край арены (в случайную сторону, мимо коробок)
   const E=R-4,a0=Math.random()*6.28;
   for(let da=0;da<6.3;da+=0.4){const x=Math.cos(a0+da)*E,z=Math.sin(a0+da)*E;if(!hit(x,z,0,PH+1.5))return new V3(x,0,z);}
@@ -2102,19 +2159,27 @@ function grabEdge(){   // край арены (в случайную сторо�
 }
 function startGrab(kind){
   const p=player.position;
-  grab.kind=kind||'net';grab.sl=0;grab.head=0;
+  grab.kind=kind||'net';grab.sl=0;grab.head=0;grab.tilt=0;
   grab.state='seize';grab.t=0;grab.n=0;
   grab.from.copy(p);
   let dx=p.x-EN.x,dz=p.z-EN.z;
   if(Math.hypot(dx,dz)<0.8){dx=Math.sin(enemyModel.rotation.y);dz=Math.cos(enemyModel.rotation.y);}   // стоял на голове — ставим перед боссом
   const d=Math.hypot(dx,dz)||1,hd=1.7*bossScale;
-  grab.hold.set(EN.x+dx/d*hd,0,EN.z+dz/d*hd);
+  grab.hold.set(EN.x+dx/d*hd,0,EN.z+dz/d*hd);grab.face=Math.atan2(dx,dz);
   if(grab.kind==='slam')grab.to.copy(grabEdge());else grab.to.copy(grabTarget());
   events.length=0;brain.leap=null;brain.back=null;brain.y=0;brain.busy=false;
   dashX=dashZ=0;vy=0;blockT=0;blockVis=0;attackVis=0;dashEl=99;
   A.sfx('roar');toast('Босс схватил тебя!');
 }
 function grabBoss(dt,p){
+  if(grab.kind==='slam'&&grab.state!=='throw'){   // хватает правой рукой, замахивается и бьёт добычей о землю
+    enemyModel.rotation.y=grab.face;animateEnemy(dt,false);
+    const st=grab.state,k=Math.min(1,dt*(st==='slam'?45:16));
+    let aR=-1.55,aL=-0.3,tl=0.05;
+    if(st==='lift'){aR=-2.9;aL=0.35;tl=-0.3;}else if(st==='slam'||st==='rest'){aR=-0.5;aL=0.7;tl=1.05;}
+    eArmR.rotation.x+=(aR-eArmR.rotation.x)*k;eArmL.rotation.x+=(aL-eArmL.rotation.x)*k;
+    grab.tilt+=(tl-grab.tilt)*k;eBody.rotation.x=grab.tilt;brain.crouch=0;return;
+  }
   enemyModel.rotation.y=Math.atan2(p.x-EN.x,p.z-EN.z);
   animateEnemy(dt,false);
   const k=Math.min(1,dt*14);let ax=-1.3;
@@ -2126,6 +2191,29 @@ function updateGrab(dt){
   const p=player.position;grab.t+=dt;dashX=dashZ=0;vy=0;onGround=false;dashReq=false;
   const ease=k=>k*k*(3-2*k);
   const topY=2*bossScale+1.6;
+  if(grab.kind==='slam'&&grab.state!=='throw'){
+    const hp=handPos(),st=grab.state;
+    if(st==='seize'){
+      const k=ease(Math.min(1,grab.t/0.4));p.x=grab.from.x+(hp.x-grab.from.x)*k;p.z=grab.from.z+(hp.z-grab.from.z)*k;p.y=grab.from.y+(hp.y-grab.from.y)*k;
+      player.rotation.y=Math.atan2(EN.x-p.x,EN.z-p.z);
+      if(grab.t>=0.4){grab.state='lift';grab.t=0;A.sfx('chop');blockFlash(new V3(p.x,p.y,p.z),30,0.9);hitStop=0.06;}
+    }else{
+      p.x=hp.x;p.z=hp.z;p.y=Math.max(height/2+0.05,hp.y-0.1);player.rotation.y=grab.face+Math.PI;
+      if(st==='lift'){
+        player.rotation.x=0.5;
+        const lt=grab.sl<2?0.5:GR.lift;
+        if(grab.t>=lt){if(grab.sl<2){grab.state='slam';grab.t=0;A.sfx('swing');}else{grab.state='throw';grab.t=0;grab.from.set(p.x,p.y,p.z);grab.tilt=0;A.sfx('swing');A.sfx('vac');}}
+      }else if(st==='slam'){
+        player.rotation.x=1.3;
+        if(grab.t>=0.2){grab.sl++;grab.state='rest';grab.t=0;hitStop=0.14;p.y=height/2+0.05;
+          groundBreak(p.x,p.z,grab.sl===1?1:1.5);blockFlash(new V3(p.x,0.3,p.z),70,1.8);A.sfx('hit');A.sfx('dust');A.sfx('chop');A.sfx('roar');}
+      }else if(st==='rest'){
+        player.rotation.x=1.3;p.y=height/2+0.05;
+        if(grab.t>=0.45){grab.state='lift';grab.t=0;A.sfx('swing');}
+      }
+    }
+    return;
+  }
   if(grab.state==='seize'){
     const sz=grab.kind==='slam'?0.4:GR.seize,k=ease(Math.min(1,grab.t/sz));
     p.x=grab.from.x+(grab.hold.x-grab.from.x)*k;p.z=grab.from.z+(grab.hold.z-grab.from.z)*k;
