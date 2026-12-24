@@ -823,7 +823,7 @@ const events=[]; // {at,f,warn}
 const later=(dt,f)=>events.push({at:atkClock+dt,f,warn:false});
 
 // один слайд: off — поворот направления, lead — упреждение по скорости игрока, theta — угол линии
-function throwSlash({off=0,lead=0,theta=rnd(0,Math.PI),y0=rnd(0.1,1.2),a0=rnd(-0.4,0.4),invis=false}={}){
+function throwSlash({off=0,lead=0,theta=rnd(0,Math.PI),y0=rnd(0.1,1.2),a0=rnd(-0.4,0.4),invis=false,sc=1,spd=1}={}){
   const p=player.position;
   const tx=p.x+pvel.x*lead, tz=p.z+pvel.z*lead;
   const ang=Math.atan2(tx-EN.x,tz-EN.z)+off;
@@ -833,11 +833,11 @@ function throwSlash({off=0,lead=0,theta=rnd(0,Math.PI),y0=rnd(0.1,1.2),a0=rnd(-0
   const m=makeSlash(theta,invis);
   m.position.set(EN.x+dir.x*1.8+across.x*a0,y0,EN.z+dir.z*1.8+across.z*a0);
   m.rotation.y=ang;
-  m.scale.setScalar(slashScale);
+  m.scale.setScalar(slashScale*sc);
   scene.add(m);
   // невидимый слайд: сначала висит у босса (его видно — это предупреждение), затем улетает невидимым и проявляется только при попадании
   if(!invis)A.sfx('slash');
-  slashes.push({m,dir,line,life:5,len:SL_LEN*slashScale,invis,wind:invis?(bossPhase===2?0.5:0.7):0,spd:invis?0.7:1,base:m.scale.x});
+  slashes.push({m,dir,line,life:5,len:SL_LEN*slashScale*sc,invis,wind:invis?(bossPhase===2?0.5:0.7):0,spd:invis?0.7:spd,base:m.scale.x});
 }
 // вспышка линии разреза в месте попадания (для невидимых слайдов)
 function revealSlash(sl,pos){
@@ -858,6 +858,14 @@ const patterns={
     for(let i=0;i<n;i++)later(i*0.55,()=>throwSlash({theta:t,lead:0.2}));},
   spray:()=>{const n=4;                     // россыпь в случайные стороны
     for(let i=0;i<n;i++)throwSlash({off:rnd(-1.3,1.3),lead:rnd(0,0.4)});}
+};
+// «Сеть»: огромная решётка разрезов, летит сплошным полотном после броска. Есть безопасные ячейки по бокам от центра — шагни/рывок в сторону
+patterns.net=()=>{
+  A.sfx('roar');toast('СЕТЬ!');
+  const o={sc:1.5,spd:0.7};
+  for(const a of[-12,-6,0,6,12])throwSlash({...o,lead:0,a0:a,theta:Math.PI/2,y0:4});          // вертикальные «нити»
+  for(const a of[-9,9]){throwSlash({...o,lead:0,a0:a,theta:Math.PI/4,y0:1.6});throwSlash({...o,lead:0,a0:a,theta:-Math.PI/4,y0:1.6});} // диагонали крестом в боковых ячейках
+  throwSlash({...o,lead:0,a0:0,theta:0,y0:3.2});                                                   // высокая поперечная нить (против прыжка)
 };
 patterns.phantom=()=>{throwSlash({lead:rnd(0.2,0.45),invis:true});};                                                    // один невидимый
 const p1Names=Object.keys(patterns);
@@ -2058,7 +2066,8 @@ function updateGrab(dt){
     if(k>=1){
       grab.state=null;player.rotation.x=0;p.y=h+0.05;landT=0.35;
       blockFlash(new THREE.Vector3(p.x,0.3,p.z),40,1.2);hitStop=0.08;A.sfx('dust');A.sfx('hit');
-      nextPlan=atkClock+1.6;bossStagger=0;   // босс не атакует сразу после броска
+      bossStagger=0;   // после броска босс замахивается и кидает «сеть», а уже потом продолжает обычные атаки
+      events.push({at:atkClock+1.3,f:patterns.net,warn:true});nextPlan=atkClock+4.2;
       toast('Тебя отбросило!');
     }
   }
