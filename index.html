@@ -542,6 +542,7 @@ const gfx={items:[],shake:0};
 const grab={st2:false,jn:0,jl:-99,want:false,kind:'net',sl:0,head:0,rival:false,state:null,t:0,n:0,clock:0,last:-99,from:new THREE.Vector3(),hold:new THREE.Vector3(),to:new THREE.Vector3()};   // захват: босс хватает того, кто бьёт вплотную 4+ раз
 const p3={on:false,state:null,t:0,clock:0,parts:[],shards:[],cap:null,choke:{on:false,t:0,m:0,x:0,z:0,y0:0}};   // 3-я фаза: двойник игрока
 const rv={hp:14,max:14,x:0,z:0,y:0,vy:0,jx:0,jz:0,air:false,jumpAtk:false,face:0,mvx:0,mvz:0,state:'idle',t:0,blockT:0,dashT:0,dx:0,dz:0,strikeDone:false,castDone:false,walk:0,cd:{atk:1,cast:1.5,dash:1,block:0,tk:4,jump:2}};
+const STAGE2_HP=12;   // 2-й босс: 8 HP в первой стадии + 12 (в 1,5 раза больше) во второй
 let BOSS_HP=8;let bossHp=BOSS_HP,bossStagger=0,bossKick=new THREE.Vector3(),hitStop=0,slashFx=[];
 let started=false,mode='boss',godMode=false,cheatRun=false;   // cheatRun: в этом прохождении использован промокод — имя в список не пишем
 const hpBar=document.createElement('div');
@@ -572,7 +573,7 @@ function bossHit(q,line,fwd,th){
   gl.position.copy(q);gl.quaternion.copy(tr.quaternion);scene.add(gl);
   slashFx.push({a:tr,b:gl,life:0.28,max:0.28});
   updHp();
-  if(bossPhase===2&&bossHp===BOSS_HP/2&&!grab.st2){   // переход во вторую стадию
+  if(bossPhase===2&&bossHp===STAGE2_HP&&!grab.st2){   // переход во вторую стадию
     grab.st2=true;A.sfx('roar');toast('СТАДИЯ 2 · его атаки теперь невидимы');blockFlash(new V3(EN.x,2.5*bossScale,EN.z),90,1.8);hitStop=0.2;
     events.length=0;nextPlan=atkClock+2.2;brain.recover=0.6;
   }
@@ -805,7 +806,7 @@ function setBossPhase(n){
   eyeMeshes.forEach(e=>e.material.color.setHex(two?0xff1122:0x00e5ff));
   bossScale=two?1.3:1;BR=two?1.6:1.3;
   slashSpeed=96;slashScale=two?3.4:3;
-  BOSS_HP=two?16:8;
+  BOSS_HP=two?20:8;
   scene.fog.color.setHex(two?0x2a0a14:0x1b1630);scene.background.setHex(two?0x2a0a14:0x1b1630);
   const f=document.getElementById('hpFill');if(f)f.style.background=two?'linear-gradient(90deg,#7a0016,#ff1133)':'linear-gradient(90deg,#ff3344,#ff8a5c)';
 }
@@ -885,7 +886,7 @@ const events=[]; // {at,f,warn}
 const later=(dt,f)=>events.push({at:atkClock+dt,f,warn:false});
 
 // один слайд: off — поворот направления, lead — упреждение по скорости игрока, theta — угол линии
-const stage2=()=>bossPhase===2&&!p3.on&&bossHp<=BOSS_HP/2;   // вторая стадия 2-го босса: все его атаки невидимые
+const stage2=()=>bossPhase===2&&!p3.on&&bossHp<=STAGE2_HP;   // вторая стадия 2-го босса: все его атаки невидимые
 function throwSlash({off=0,lead=0,theta=rnd(0,Math.PI),y0=rnd(0.1,1.2),a0=rnd(-0.4,0.4),invis=false,sc=1,spd=1,src=null}={}){
   if(!src&&stage2())invis=true;
   const p=player.position,sx=src?src.x:EN.x,sz=src?src.z:EN.z;
