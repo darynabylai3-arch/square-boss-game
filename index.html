@@ -2126,8 +2126,8 @@ function rvAnimate(dt){
   else if(st==='castUp'){const k=Math.min(1,rv.t/0.5);T.shR=-2.9+(rv.t>0.5?2.6:0);T.elR=-0.3;T.swX=0.3;T.spineX=rv.t>0.5?0.5:-0.25;T.shL=-1.0;ease=35;}
   else if(st==='stagger'){T.spineX=-0.45;T.headX=0.3;T.shR=-0.3;T.elR=-0.5;T.shL=0.2;ease=40;}
   else if(st==='taunt'){
-    if(rv.t<2.0){T.shL=-0.3;T.shLz=-1.5;T.shR=-0.3;T.shRz=1.5;T.elL=-0.15;T.elR=-0.15;T.swX=0.2;T.headX=-0.4;T.spineX=-0.2;T.spineY=0;ease=8;}   // раскинул руки: «неужели думал…»
-    else if(rv.t<2.9){T.shR=-2.8;T.shRz=0.1;T.elR=-0.4;T.swX=0.3;T.spineX=-0.3;T.spineY=0;ease=12;}
+    if(rv.t<3.8){T.shL=-0.3;T.shLz=-1.5;T.shR=-0.3;T.shRz=1.5;T.elL=-0.15;T.elR=-0.15;T.swX=0.2;T.headX=-0.4;T.spineX=-0.2;T.spineY=0;ease=8;}   // раскинул руки: «неужели думал…»
+    else if(rv.t<4.9){T.shR=-2.8;T.shRz=0.1;T.elR=-0.4;T.swX=0.3;T.spineX=-0.3;T.spineY=0;ease=12;}
     else {T.shR=-0.2;T.elR=-0.2;T.swX=1.1;T.spineX=0.5;T.spineY=0.2;ease=60;}
   }
   else if(st==='fling'){T.shL=-0.5;T.shLz=-1.7;T.elL=-0.2;T.shR=-0.5;T.spineY=0.7;T.spineX=0.15;ease=40;}   // взмах рукой в сторону
@@ -2222,7 +2222,7 @@ const tkBar=document.createElement('div');tkBar.style.cssText='width:min(70vw,42
 const tkFill=document.createElement('div');tkFill.style.cssText='height:100%;width:25%;background:linear-gradient(90deg,#ff1a3c,#ffd24a)';tkBar.appendChild(tkFill);tkBox.appendChild(tkTx);tkBox.appendChild(tkBar);document.body.appendChild(tkBox);
 const capEl=document.createElement('div');capEl.style.cssText='position:fixed;left:0;right:0;bottom:12%;text-align:center;z-index:33;font:italic 700 min(6vw,34px) system-ui,sans-serif;color:#ffd0d4;text-shadow:0 0 14px #ff1030,0 2px 6px #000;letter-spacing:.04em;display:none;pointer-events:none;padding:0 6vw';document.body.appendChild(capEl);
 const tkBeam=new THREE.Mesh(new THREE.BoxGeometry(0.16,0.16,1),new THREE.MeshBasicMaterial({color:0xff2040,transparent:true,opacity:0.75,blending:THREE.AdditiveBlending,depthWrite:false}));tkBeam.visible=false;scene.add(tkBeam);
-function say(t,hold){p3.cap={full:t,i:0,acc:0,hold:hold||2};capEl.textContent='';capEl.style.display='block';}
+function say(t,hold,big){p3.cap={full:t,i:0,acc:0,hold:hold||2};capEl.textContent='';capEl.style.fontSize=big?'min(10vw,68px)':'min(6vw,34px)';capEl.style.bottom=big?'36%':'12%';capEl.style.color=big?'#ff4a5a':'#ffd0d4';capEl.style.display='block';}
 function startChoke(){
   const k=p3.choke,p=player.position;
   rv.state='choke';rv.t=0;rv.mvx=rv.mvz=0;rv.dashT=0;
@@ -2388,13 +2388,14 @@ function p3Tick(dt){
     rvAnimate(0);rvRoot.position.set(x,y,z);rvRoot.rotation.x=0.9*(1-k);
     if(k>=1){
       rvRoot.rotation.x=0;blockFlash(new V3(rv.x,0.4,rv.z),80,2);waveT=0.0001;hitStop=0.12;A.sfx('hit');A.sfx('dust');
-      p3.state='intro';p3.t=0;rv.state='taunt';rv.t=0;say('Неужели ты думал, что всё так просто?',3);
+      p3.state='intro';p3.t=0;p3.l2=false;rv.state='taunt';rv.t=0;say('Неужели ты думал, что всё так просто? Ведь в конце концов твой главный враг...',1.0);
     }
   }else if(p3.state==='intro'){
     rv.t=p3.t;rvAnimate(dt);
+    if(p3.t>=4.2&&!p3.l2){p3.l2=true;say('...это ты сам.',1.8,true);A.sfx('hit');A.sfx('roar');hitStop=0.1;}   // второй «слайд»: главный враг — ты сам
     {const p=player.position,tx=rv.x-p.x,tz=rv.z-p.z;let dy=Math.atan2(-tx,-tz)-yaw;dy=Math.atan2(Math.sin(dy),Math.cos(dy));yaw+=dy*Math.min(1,dt*4);
      const D=settings.camDist;camera.position.set(p.x+Math.sin(yaw)*Math.cos(pitch)*D,p.y+Math.sin(pitch)*D,p.z+Math.cos(yaw)*Math.cos(pitch)*D);camera.lookAt(p.x,0.9,p.z);}
-    if(p3.t>=3.6){rv.state='idle';rv.t=0;rv.cd.atk=1;rv.cd.tk=3.5;rv.cd.cast=1.2;p3.state='fight';A.music('boss3');toast('ДВОЙНИК');updHp();lockManualOff=false;}
+    if(p3.t>=6.6){rv.state='idle';rv.t=0;rv.cd.atk=1;rv.cd.tk=3.5;rv.cd.cast=1.2;p3.state='fight';A.music('boss3');toast('ДВОЙНИК');updHp();lockManualOff=false;}
   }else if(p3.state==='dying'){
     rvAnimate(dt);p3Burst(rv.x,0.3+Math.max(0,1-p3.t/2.4)*1.2,rv.z,Math.ceil(dt*220));
     rvRoot.scale.set(1,Math.max(0.02,1-p3.t/2.8*0.9),1);rvLight.intensity=1.3*Math.max(0,1-p3.t/2.6);
