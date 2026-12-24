@@ -615,7 +615,7 @@ let dashAnim=DASHES.w,dashName='w',dashEl=99,dashFace=0;
 
 const ghosts=[];
 // блок (клавиша E): 0,2 с щита, который отбивает слайд
-const BLOCK_TIME=0.2, BLOCK_COOLDOWN=0.3;
+const BLOCK_TIME=0.2, BLOCK_COOLDOWN=0.2;
 let blockT=0,blockCd=0,blockVis=0;
 const shield=new THREE.Mesh(new THREE.SphereGeometry(1.15,24,16),new THREE.MeshBasicMaterial({color:0x66ddff,transparent:true,opacity:0.35,blending:THREE.AdditiveBlending,depthWrite:false}));
 shield.visible=false;scene.add(shield);
