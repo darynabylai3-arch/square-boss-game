@@ -1285,13 +1285,13 @@ const keys={};
 let jumpReq=false,dashReq=false;
 // ===== Настройки, бинды и меню (Esc) =====
 const DEFAULTS={fov:60,sens:1,invertY:false,camDist:11,shadows:true,renderScale:1,fogFar:170,autoLock:true,musicVol:0.5,sfxVol:0.8,showFps:false,showHint:true,
-  binds:{forward:'KeyW',back:'KeyS',left:'KeyA',right:'KeyD',jump:'Space',dash:'KeyV',block:'KeyE',crouch:'ControlLeft',attack:'KeyF',lockon:'KeyO',restart:'KeyR',fullscreen:'KeyP'}};
+  binds:{forward:'KeyW',back:'KeyS',left:'KeyA',right:'KeyD',jump:'Space',dash:'KeyV',block:'KeyE',crouch:'ControlLeft',attack:'KeyF',lockon:'KeyO',fullscreen:'KeyP'}};
 let settings=JSON.parse(JSON.stringify(DEFAULTS));
 try{const sv=JSON.parse(localStorage.getItem('sq-settings')||'null');if(sv)settings={...settings,...sv,binds:{...settings.binds,...(sv.binds||{})}};}catch(e){}
 const saveSettings=()=>{try{localStorage.setItem('sq-settings',JSON.stringify(settings));}catch(e){}};
 const ALT={forward:['ArrowUp'],back:['ArrowDown'],left:['ArrowLeft'],right:['ArrowRight'],crouch:['ControlRight','KeyC']}; // запасные клавиши
 const isDown=a=>!!(keys[settings.binds[a]]||(ALT[a]||[]).some(c=>keys[c]));
-const ACTIONS=[['forward','Вперёд'],['back','Назад'],['left','Влево'],['right','Вправо'],['jump','Прыжок'],['dash','Рывок'],['block','Блок (выхват катаны)'],['attack','Удар катаной'],['lockon','Фиксация на враге'],['crouch','Присед'],['restart','Заново'],['fullscreen','Полный экран']];
+const ACTIONS=[['forward','Вперёд'],['back','Назад'],['left','Влево'],['right','Вправо'],['jump','Прыжок'],['dash','Рывок'],['block','Блок (выхват катаны)'],['attack','Удар катаной'],['lockon','Фиксация на враге'],['crouch','Присед'],['fullscreen','Полный экран']];
 const KEYNAMES={Space:'Пробел',ControlLeft:'Ctrl',ControlRight:'Ctrl (прав.)',ShiftLeft:'Shift',ShiftRight:'Shift (прав.)',AltLeft:'Alt',AltRight:'Alt (прав.)',
   ArrowUp:'↑',ArrowDown:'↓',ArrowLeft:'←',ArrowRight:'→',Tab:'Tab',Enter:'Enter',Backspace:'Backspace',CapsLock:'Caps Lock'};
 const MOUSENAMES={Mouse0:'Мышь 1 (ЛКМ)',Mouse1:'Мышь 3 (колесо)',Mouse2:'Мышь 2 (ПКМ)',Mouse3:'Мышь 4 (назад)',Mouse4:'Мышь 5 (вперёд)',WheelUp:'Колесо ↑',WheelDown:'Колесо ↓'};
@@ -1309,7 +1309,7 @@ function applySettings(){
   $m('fps').style.display=settings.showFps?'block':'none';
   $m('hint').style.display=settings.showHint?'block':'none';
   const k=a=>keyName(settings.binds[a]);
-  $m('hint').textContent=`Ходить: ${k('forward')}${k('left')}${k('back')}${k('right')} · Прыжок: ${k('jump')} · Рывок: ${k('dash')} · Блок (выхват катаны): ${k('block')} · Удар катаной: ${k('attack')} · Фиксация на враге: ${k('lockon')} · Заново: ${k('restart')} · Присед: ${k('crouch')} · Оглядываться: зажми кнопку мыши/тачпада и води · Esc — меню и настройки`;
+  $m('hint').textContent=`Ходить: ${k('forward')}${k('left')}${k('back')}${k('right')} · Прыжок: ${k('jump')} · Рывок: ${k('dash')} · Блок (выхват катаны): ${k('block')} · Удар катаной: ${k('attack')} · Фиксация на враге: ${k('lockon')} · Присед: ${k('crouch')} · Оглядываться: зажми кнопку мыши/тачпада и води · Esc — меню и настройки`;
 }
 function mkRow(parent,label){const r=document.createElement('div');r.className='row';const l=document.createElement('span');l.textContent=label;r.appendChild(l);parent.appendChild(r);return r;}
 function sliderRow(parent,label,key,min,max,step,fmt){
@@ -1424,7 +1424,6 @@ function kd(e){
     if(e.code===b.jump)jumpReq=true;
     if(e.code===b.dash)dashReq=true;
     if(e.code===b.attack&&attackCd<=0&&!dead)startAttack();
-    if(e.code===b.restart)resetWorld();
     if(e.code===b.lockon)toggleLock();
     if(e.code===b.block&&blockCd<=0&&!dead){if(dashEl<dashAnim.dur)blockAnim=dashName.includes('w')?DASH_BLOCKS[0]:DASH_BLOCKS[1];else{const ab=aimedBlock();if(ab)blockAnim=ab;else pickBlock();}blockT=BLOCK_TIME;blockCd=BLOCK_COOLDOWN;blockVis=blockAnim.dur;}
   }
