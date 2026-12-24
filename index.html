@@ -32,11 +32,18 @@
 <div id="fps"></div>
 <div id="toast" style="position:fixed;top:14%;left:0;right:0;text-align:center;color:#fff;font:bold 28px sans-serif;text-shadow:0 2px 6px #000;display:none;pointer-events:none"></div>
 <div id="menu"><div class="mbox">
-  <div id="mMain"><h2>ПАУЗА</h2>
-    <button class="big" id="bResume">Продолжить</button>
+  <div id="mMain"><h2 id="mTitle">ГЛАВНОЕ МЕНЮ</h2>
+    <button class="big" id="bResume" style="display:none">Продолжить</button>
+    <button class="big" id="bBoss">Арена босса</button>
+    <button class="big" id="bTrain">Тренировка</button>
     <button class="big" id="bSettings">Настройки</button>
+    <button class="big" id="bConsole">Консоль</button>
     <button class="big" id="bFull">Полный экран</button>
-    <button class="big" id="bRestart">Заново</button></div>
+    <button class="big" id="bRestart" style="display:none">Заново</button></div>
+  <div id="mCon" style="display:none"><h2>КОНСОЛЬ</h2>
+    <div style="display:flex;gap:8px"><input id="conIn" type="text" autocomplete="off" spellcheck="false" placeholder="введи промокод" style="flex:1;background:#0f1218;color:#fff;border:1px solid #475066;border-radius:6px;padding:9px;font-size:15px"><button id="conOk">OK</button></div>
+    <div id="conMsg" style="min-height:22px;margin:10px 0;font-size:14px;color:#9fb0d0"></div>
+    <div class="foot"><span></span><button id="conBack">Назад</button></div></div>
   <div id="mSet" style="display:none"><h2>НАСТРОЙКИ</h2>
     <div class="tabs"><button data-tab="Game">Игра</button><button data-tab="Gfx">Графика</button><button data-tab="Ctl">Управление</button></div>
     <div id="tabGame"></div><div id="tabGfx" style="display:none"></div><div id="tabCtl" style="display:none"></div>
@@ -313,12 +320,13 @@ function partialCut(q,line,fwd){
 
 // ===== Босс получает удары: здоровье, реакция, красивая вспышка клинка =====
 let BOSS_HP=8;let bossHp=BOSS_HP,bossStagger=0,bossKick=new THREE.Vector3(),hitStop=0,slashFx=[];
+let started=false,mode='boss',godMode=false;
 const hpBar=document.createElement('div');
 hpBar.style.cssText='position:fixed;bottom:34px;left:50%;transform:translateX(-50%);width:46%;max-width:620px;display:none;text-align:center;font:bold 22px sans-serif;color:#fff;text-shadow:0 2px 6px #000;letter-spacing:2px;pointer-events:none';
 hpBar.innerHTML='<div id="hpName" style="margin-bottom:4px">ntolendi</div><div style="height:16px;background:#0009;border:2px solid #fffa;border-radius:8px;overflow:hidden"><div id="hpFill" style="height:100%;width:100%;background:linear-gradient(90deg,#ff3344,#ff8a5c);transition:width .15s"></div></div><div id="hpNum" style="font-size:15px;margin-top:3px;letter-spacing:1px"></div>';
 document.body.appendChild(hpBar);
 function updHp(){
-  hpBar.style.display=enemyDead?'none':'block';
+  hpBar.style.display=(enemyDead||!started||mode!=='boss')?'none':'block';
   const f=document.getElementById('hpFill'),n=document.getElementById('hpNum'),nm=document.getElementById('hpName');
   if(f)f.style.width=Math.max(0,bossHp/BOSS_HP*100)+'%';
   if(n)n.textContent=Math.max(0,bossHp)+' / '+BOSS_HP;
@@ -348,6 +356,7 @@ function doAttackHit(){
      const q=new V3(EN.x,th===0?1.6:1.5,EN.z);
      bossHit(q,line,fwd,th);
    }}
+  if(mode==='train'&&dummyRoot.visible){const rx=-p.x,rz=-p.z,d=Math.hypot(rx,rz);if(d<4.2&&(d<2||(rx*fwd.x+rz*fwd.z)/d>0.4))dummyHit(new V3(0,1.6,0),fwd);}
   // коробки: луч клинка (грудь, чуть выше, чуть ниже) — где он коснулся, там и режем
   let best=null;
   for(const dy of[0,0.45,-0.35]){
@@ -452,7 +461,7 @@ let dashAnim=DASHES.w,dashName='w',dashEl=99,dashFace=0;
 
 const ghosts=[];
 // блок (клавиша E): 0,2 с щита, который отбивает слайд
-const BLOCK_TIME=0.2, BLOCK_COOLDOWN=0.4;
+const BLOCK_TIME=0.2, BLOCK_COOLDOWN=0.3;
 let blockT=0,blockCd=0,blockVis=0;
 const shield=new THREE.Mesh(new THREE.SphereGeometry(1.15,24,16),new THREE.MeshBasicMaterial({color:0x66ddff,transparent:true,opacity:0.35,blending:THREE.AdditiveBlending,depthWrite:false}));
 shield.visible=false;scene.add(shield);
@@ -703,7 +712,9 @@ function sliceEnemy(sl){
   slashes.forEach(x=>scene.remove(x.m));slashes.length=0;events.length=0;
   toast('Враг разрублен надвое!');
 }
-function reviveEnemy(){setBossPhase(1);bossTrans=0;EN.x=0;EN.z=0;brain.y=0;brain.leap=null;brain.back=null;brain.recover=0;brain.leapCd=5;brain.backCd=2;leapRing.visible=false;bossHp=BOSS_HP;bossStagger=0;updHp();enemyModel.visible=true;enemyDead=false;enemyBox.top=2;events.length=0;nextPlan=atkClock+2;}
+function reviveEnemy(){
+  if(mode==='train'){setBossPhase(1);bossTrans=0;enemyModel.visible=false;enemyDead=true;enemyRespawnT=1e9;enemyBox.top=0.001;events.length=0;slashes.forEach(x=>scene.remove(x.m));slashes.length=0;leapRing.visible=false;updHp();return;}
+  setBossPhase(1);bossTrans=0;EN.x=0;EN.z=0;brain.y=0;brain.leap=null;brain.back=null;brain.recover=0;brain.leapCd=5;brain.backCd=2;leapRing.visible=false;bossHp=BOSS_HP;bossStagger=0;updHp();enemyModel.visible=true;enemyDead=false;enemyBox.top=2;events.length=0;nextPlan=atkClock+2;}
 
 // ===== «Мозг» босса: оценивает ситуацию, выбирает действие, подстраивается под игрока =====
 // Это не обученная нейросеть, а адаптивный ИИ: оценки действий по признакам + выбор с шумом + обучение на исходах (получил удар — действие хуже, пережил — лучше).
@@ -874,6 +885,7 @@ function updateEnemy(dt){
         const pb=p.y-height/2;
         if(segBox(A,B,mkMin(p.x-S/2,pb,p.z-S/2),mkMax(p.x+S/2,pb+height,p.z+S/2))){
           if(blockT>0){const bp=new V3(p.x,p.y+0.2,p.z).addScaledVector(sl.dir,-0.9);blockFlash(bp,60,1.3);hitStop=0.07;}   // отбил: искры
+          else if(godMode){blockFlash(new V3(p.x,p.y,p.z),24,0.8);hitStop=0.04;}   // бессмертие: слайд просто рассыпается искрами
           else slicePlayer(sl);
           remove=true;
         }
@@ -1059,7 +1071,7 @@ function respawn(){
   dead=false;player.visible=true;
   document.getElementById('msg').style.display='none';
   for(let i=bodies.length-1;i>=0;i--)if(bodies[i].isPlayer){scene.remove(bodies[i].mesh);bodies.splice(i,1);}
-  player.position.set(START.x,PH/2,START.z);
+  {const sp=mode==='train'?new V3(0,0,-14):START;player.position.set(sp.x,PH/2,sp.z);}
   vy=0;dashX=dashZ=0;dashCharges=DASH_MAX;dashRecharge=0;onGround=true;
   slashes.forEach(sl=>scene.remove(sl.m));slashes.length=0;
   events.length=0;nextPlan=atkClock+2;pvel.set(0,0,0);lastP=null;
@@ -1139,13 +1151,32 @@ function showTab(n){for(const t of['Game','Gfx','Ctl'])$m('tab'+t).style.display
 function setPaused(p){
   paused=p;capturing=null;
   $m('menu').style.display=p?'flex':'none';
-  if(p){for(const k in keys)keys[k]=false;dragging=false;try{document.exitPointerLock();}catch(e){}$m('mMain').style.display='block';$m('mSet').style.display='none';}
+  if(p){for(const k in keys)keys[k]=false;dragging=false;try{document.exitPointerLock();}catch(e){}$m('mMain').style.display='block';$m('mSet').style.display='none';if(typeof openMenuMain==='function')openMenuMain();}
 }
 function rebind(a,code){
   const b=settings.binds,old=b[a];
   for(const o in b)if(o!==a&&b[o]===code)b[o]=old; // если клавиша занята — меняемся местами
   b[a]=code;saveSettings();applySettings();
 }
+function openMenuMain(){
+  $m('mTitle').textContent=started?'ПАУЗА':'ГЛАВНОЕ МЕНЮ';
+  $m('bResume').style.display=started?'block':'none';$m('bRestart').style.display=started?'block':'none';
+  $m('mCon').style.display='none';
+}
+function startMap(m){mode=m;started=true;resetWorld();setPaused(false);updTrain();}
+$m('bBoss').onclick=()=>startMap('boss');
+$m('bTrain').onclick=()=>startMap('train');
+$m('bConsole').onclick=()=>{$m('mMain').style.display='none';$m('mCon').style.display='block';$m('conMsg').textContent=godMode?'Бессмертие: ВКЛ':'';setTimeout(()=>$m('conIn').focus(),30);};
+function conSubmit(){
+  const inp=$m('conIn'),c=inp.value.trim().toLowerCase();inp.value='';
+  if(!c)return;
+  if(c==='meteoritnah'){godMode=!godMode;$m('conMsg').textContent='✔ Промокод принят: бессмертие '+(godMode?'ВКЛЮЧЕНО':'ВЫКЛЮЧЕНО')+(godMode?' — слайды тебя больше не убивают':'');updTrain();}
+  else $m('conMsg').textContent='✖ Неверный промокод';
+}
+$m('conOk').onclick=conSubmit;
+$m('conIn').addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Enter')conSubmit();});
+$m('conIn').addEventListener('keyup',e=>e.stopPropagation());
+$m('conBack').onclick=()=>{$m('conIn').blur();$m('mCon').style.display='none';$m('mMain').style.display='block';};
 $m('bResume').onclick=()=>setPaused(false);
 $m('bSettings').onclick=()=>{$m('mMain').style.display='none';$m('mSet').style.display='block';showTab('Game');buildMenu();};
 $m('bBack').onclick=()=>{capturing=null;$m('mSet').style.display='none';$m('mMain').style.display='block';};
@@ -1169,13 +1200,14 @@ $m('bFull').onclick=toggleFullscreen;
 applySettings();
 
 function kd(e){
+  if(e.target&&e.target.tagName==='INPUT'&&e.code!=='Escape')return;
   if(capturing){
     e.preventDefault();
     if(e.code!=='Escape')rebind(capturing,e.code);
     capturing=null;renderBinds();return;
   }
   if(e.code===settings.binds.fullscreen&&!e.repeat){e.preventDefault();toggleFullscreen();return;}
-  if(e.code==='Escape'){e.preventDefault();if(performance.now()-lockPausedAt<200)return;setPaused(!paused);return;} // тот же Esc, что отпустил курсор, не должен сразу закрыть меню
+  if(e.code==='Escape'){e.preventDefault();if(!started)return;if(performance.now()-lockPausedAt<200)return;setPaused(!paused);return;} // тот же Esc, что отпустил курсор, не должен сразу закрыть меню
   if(paused)return;
   if(quiz.state){const n={Digit1:0,Digit2:1,Digit3:2,Digit4:3,Numpad1:0,Numpad2:1,Numpad3:2,Numpad4:3}[e.code];if(n!==undefined&&n<quiz.opts.length)quizAnswer(n);return;}
   const b=settings.binds;
@@ -1193,10 +1225,15 @@ function kd(e){
 addEventListener('keydown',kd);
 addEventListener('keyup',e=>keys[e.code]=false);
 // кнопки мыши и колесо тоже можно биндить (как Mouse0 = ЛКМ, Mouse2 = ПКМ ...)
+function swallowClick(){ // клик, которым назначили кнопку, не должен сразу снова включить режим «нажми клавишу»
+  const f=ev=>{ev.stopPropagation();ev.preventDefault();};
+  window.addEventListener('click',f,true);
+  setTimeout(()=>window.removeEventListener('click',f,true),350);
+}
 const mouseEv=code=>({code,repeat:false,preventDefault(){}});
 addEventListener('mousedown',e=>{
   const code='Mouse'+e.button;
-  if(capturing){e.preventDefault();kd(mouseEv(code));return;}
+  if(capturing){e.preventDefault();kd(mouseEv(code));swallowClick();return;}
   if(e.target!==renderer.domElement)return;
   kd(mouseEv(code));
 });
@@ -1250,13 +1287,60 @@ function updateLock(dt){
     lockMarker.rotation.y=t*2;lockMarker.scale.setScalar(1+0.08*Math.sin(t*6));
   }
 }
+
+// ===== Тренировочный манекен: стоит в центре, покачивается, машет руками и отзывается на удары =====
+const dummyRoot=new THREE.Group();dummyRoot.visible=false;scene.add(dummyRoot);
+const dummyTilt=new THREE.Group();dummyRoot.add(dummyTilt);
+const dummyMats=[];
+function dBox(parent,w,h,d,color,x,y,z){const m=new THREE.MeshStandardMaterial({color,emissive:0x000000});dummyMats.push(m);const b=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);b.position.set(x,y,z);b.castShadow=b.receiveShadow=true;parent.add(b);return b;}
+dBox(dummyRoot,1.6,0.25,1.6,0x5a3f2a,0,0.125,0);                 // деревянная подставка
+dBox(dummyTilt,0.3,1.0,0.3,0x7a5a3a,0,0.75,0);                   // стойка
+dBox(dummyTilt,0.85,1.0,0.5,0xc9a96b,0,1.55,0);                  // соломенное туловище
+dBox(dummyTilt,0.9,0.1,0.55,0x8a2a2a,0,1.3,0);                   // красная перевязь
+dBox(dummyTilt,0.9,0.1,0.55,0x8a2a2a,0,1.85,0);
+const dHead=new THREE.Group();dHead.position.set(0,2.25,0);dummyTilt.add(dHead);
+dBox(dHead,0.5,0.5,0.5,0xd9b98a,0,0,0);
+dBox(dHead,0.36,0.07,0.04,0x222222,0,0.06,0.26);                  // «глаза»
+dBox(dHead,0.2,0.05,0.04,0x8a2a2a,0,-0.1,0.26);                   // рот
+const dArmL=new THREE.Group(),dArmR=new THREE.Group();
+dArmL.position.set(-0.55,2.0,0);dArmR.position.set(0.55,2.0,0);dummyTilt.add(dArmL);dummyTilt.add(dArmR);
+dBox(dArmL,0.2,0.95,0.2,0x7a5a3a,0,-0.45,0);dBox(dArmR,0.2,0.95,0.2,0x7a5a3a,0,-0.45,0);
+const dummy={x:0,z:0,ax:0,az:0,vx:0,vz:0,flash:0};
+let trainHits=0;
+const trnEl=document.createElement('div');trnEl.style.cssText='position:fixed;top:14px;left:14px;color:#fff;font:bold 16px sans-serif;text-shadow:0 2px 5px #000;display:none;z-index:5';
+document.body.appendChild(trnEl);
+const godEl=document.createElement('div');godEl.style.cssText='position:fixed;top:14px;right:14px;color:#ffe066;font:bold 16px sans-serif;text-shadow:0 0 10px #ff9d00,0 2px 5px #000;display:none;z-index:5';godEl.textContent='∞ БЕССМЕРТИЕ';
+document.body.appendChild(godEl);
+function updTrain(){trnEl.style.display=started&&mode==='train'?'block':'none';trnEl.textContent='ТРЕНИРОВКА · ударов по манекену: '+trainHits;godEl.style.display=started&&godMode?'block':'none';}
+function dummyHit(q,fwd){
+  trainHits++;updTrain();
+  dummy.vx+=fwd.z*7;dummy.vz+=-fwd.x*7;dummy.flash=0.18;
+  blockFlash(q,36,1);hitStop=0.06;
+}
+function updateDummy(dt){
+  if(!dummyRoot.visible)return;
+  const t=performance.now()/1000;
+  // пружина: качается и возвращается
+  dummy.vx+=(-70*dummy.ax-5*dummy.vx)*dt;dummy.vz+=(-70*dummy.az-5*dummy.vz)*dt;
+  dummy.ax+=dummy.vx*dt;dummy.az+=dummy.vz*dt;
+  dummyTilt.rotation.x=dummy.ax*0.35+0.03*Math.sin(t*1.3);
+  dummyTilt.rotation.z=dummy.az*0.35+0.03*Math.sin(t*1.1+1);
+  dummyTilt.rotation.y=0.45*Math.sin(t*0.9);                      // поворачивается влево-вправо
+  dArmL.rotation.z=0.25+0.25*Math.sin(t*1.8);dArmR.rotation.z=-0.25-0.25*Math.sin(t*1.8+1.2);   // руки болтаются
+  dArmL.rotation.x=0.2*Math.sin(t*1.3);dArmR.rotation.x=-0.2*Math.sin(t*1.3);
+  dHead.rotation.y=0.35*Math.sin(t*1.6);dHead.position.y=2.25+0.03*Math.sin(t*2.4);
+  dummy.flash=Math.max(0,dummy.flash-dt);
+  dummyMats.forEach(m=>m.emissive.setHex(dummy.flash>0?0x555555:0x000000));
+}
 function resetWorld(){
   respawn();
   for(const b of bodies)scene.remove(b.mesh);bodies.length=0;
   for(const b of [...boxes])if(b.breakable){scene.remove(b.mesh);boxes.splice(boxes.indexOf(b),1);}
   for(const c of crateDefs){block(c.x,c.z,c.w,c.d,c.h,c.color);boxes[boxes.length-1].breakable=true;}
-  reviveEnemy();toast('Заново!');
-  startQuiz();
+  reviveEnemy();toast(mode==='train'?'Тренировка':'Заново!');
+  dummyRoot.visible=mode==='train';trainHits=0;updTrain();
+  if(mode==='boss')startQuiz();
+  else{quiz.state=null;qzEl.style.display='none';qzEl.classList.remove('show','on','bad','good');}
 }
 const hit=(x,z,y,yt)=>boxes.some(b=>y<b.top-0.01&&yt>b.minY+0.01&&x+S/2>b.minX&&x-S/2<b.maxX&&z+S/2>b.minZ&&z-S/2<b.maxZ);
 
@@ -1281,7 +1365,7 @@ function loop(t){
     sp.m.material.opacity=Math.max(0,sp.life/sp.max);
     if(sp.life<=0){scene.remove(sp.m);sp.m.material.dispose();sparks.splice(i,1);}
   }
-  shield.visible=false;
+  shield.visible=false;updateDummy(dt);
   if(quiz.state){quizTick(dt);renderer.render(scene,camera);requestAnimationFrame(loop);return;} // вступительный вопрос босса
   updateLock(dt);
   if(dead){
@@ -1572,7 +1656,7 @@ function quizTick(dt){
   updateBodies(dt);
 }
 updHp();
-startQuiz();
+setPaused(true);
 requestAnimationFrame(loop);
 </script>
 </body>
