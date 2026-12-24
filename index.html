@@ -637,7 +637,7 @@ const events=[]; // {at,f,warn}
 const later=(dt,f)=>events.push({at:atkClock+dt,f,warn:false});
 
 // один слайд: off — поворот направления, lead — упреждение по скорости игрока, theta — угол линии
-function throwSlash({off=0,lead=0,theta=rnd(0,Math.PI),y0=rnd(0.1,1.2),a0=rnd(-0.4,0.4)}={}){
+function throwSlash({off=0,lead=0,theta=rnd(0,Math.PI),y0=rnd(0.1,1.2),a0=rnd(-0.4,0.4),invis=false}={}){
   const p=player.position;
   const tx=p.x+pvel.x*lead, tz=p.z+pvel.z*lead;
   const ang=Math.atan2(tx-EN.x,tz-EN.z)+off;
@@ -649,7 +649,14 @@ function throwSlash({off=0,lead=0,theta=rnd(0,Math.PI),y0=rnd(0.1,1.2),a0=rnd(-0
   m.rotation.y=ang;
   m.scale.setScalar(slashScale);
   scene.add(m);
-  slashes.push({m,dir,line,life:5,len:SL_LEN*slashScale});
+  // невидимый слайд: сначала висит у босса (его видно — это предупреждение), затем улетает невидимым и проявляется только при попадании
+  slashes.push({m,dir,line,life:5,len:SL_LEN*slashScale,invis,wind:invis?(bossPhase===2?0.5:0.7):0,spd:invis?0.7:1,base:m.scale.x});
+}
+// вспышка линии разреза в месте попадания (для невидимых слайдов)
+function revealSlash(sl,pos){
+  const len=sl.len,mk=(w,col,op)=>{const x=new THREE.Mesh(new THREE.BoxGeometry(w,w,len),new THREE.MeshBasicMaterial({color:col,transparent:true,opacity:op,blending:THREE.AdditiveBlending,depthWrite:false}));x.position.copy(pos);x.lookAt(pos.clone().add(sl.line));scene.add(x);return x;};
+  const a=mk(0.14,0xffffff,1),b=mk(0.7,0xff2244,0.55);
+  slashFx.push({a,b,life:0.4,max:0.4});
 }
 const patterns={
   single:()=>throwSlash({lead:rnd(0,0.3)}),
@@ -665,13 +672,16 @@ const patterns={
   spray:()=>{const n=4;                     // россыпь в случайные стороны
     for(let i=0;i<n;i++)throwSlash({off:rnd(-1.3,1.3),lead:rnd(0,0.4)});}
 };
+patterns.phantom=()=>{throwSlash({lead:rnd(0.2,0.45),invis:true});};                                                    // один невидимый
 const p1Names=Object.keys(patterns);
 // приёмы второй фазы
 patterns.ring=()=>{const n=7,o=rnd(0,6.28);for(let i=0;i<n;i++)throwSlash({off:o+i/n*Math.PI*2-Math.PI,lead:0,theta:rnd(0,Math.PI)});};  // круг линий во все стороны
 patterns.lance=()=>{for(let i=0;i<3;i++)later(i*0.22,()=>throwSlash({lead:0.5+i*0.15,theta:Math.PI/2}));};                 // три быстрых вертикальных с упреждением
 patterns.pincer=()=>{for(const sd of[-1,1])throwSlash({off:sd*0.55,lead:0.25,theta:rnd(0,Math.PI)});later(0.35,()=>throwSlash({lead:0.3}));}; // клещи с боков и удар в центр
 patterns.storm=()=>{for(let i=0;i<7;i++)later(i*0.2,()=>throwSlash({off:rnd(-0.9,0.9),lead:rnd(0.1,0.5)}));};              // ливень
-const p2Names=[...p1Names,'ring','lance','pincer','storm','ring','storm'];
+patterns.phantomFan=()=>{for(let i=0;i<3;i++)throwSlash({off:(i-1)*0.32,lead:0.25,invis:true});};                               // веер невидимых
+patterns.phantomMix=()=>{throwSlash({lead:0.3,invis:true});later(0.35,()=>throwSlash({lead:0.2}));later(0.6,()=>throwSlash({off:rnd(-0.4,0.4),lead:0.4,invis:true}));}; // вперемешку
+const p2Names=[...p1Names,'ring','lance','pincer','storm','ring','storm','phantomFan','phantomMix','phantom'];
 function planAttack(){
   const p2=bossPhase===2;
   // комбо из атак подряд: 1–2 в первой фазе, 2–3 во второй (быстрее и чаще)
@@ -873,7 +883,13 @@ function updateEnemy(dt){
   for(let i=slashes.length-1;i>=0;i--){
     const sl=slashes[i];
     let remove=false;
-    const total=slashSpeed*dt,n=Math.max(1,Math.ceil(total/0.25)),step=total/n; // мелкие шаги, чтобы не пролетать сквозь
+    if(sl.wind>0){ // замах: слайд висит у босса и пульсирует
+      sl.wind-=dt;
+      const pu=1+0.08*Math.sin(performance.now()/45);sl.m.scale.setScalar(sl.base*pu);
+      if(sl.wind<=0){sl.m.scale.setScalar(sl.base);if(sl.invis){sl.m.visible=false;blockFlash(sl.m.position.clone(),10,0.5);}}
+      continue;
+    }
+    const total=slashSpeed*(sl.spd||1)*dt,n=Math.max(1,Math.ceil(total/0.25)),step=total/n; // мелкие шаги, чтобы не пролетать сквозь
     for(let k=0;k<n&&!remove;k++){
       sl.m.position.addScaledVector(sl.dir,step);
       const q=sl.m.position;
@@ -881,11 +897,12 @@ function updateEnemy(dt){
       const A=q.clone().addScaledVector(sl.line,-sl.len/2), B=q.clone().addScaledVector(sl.line,sl.len/2);
       // коробки и стены
       const hit=boxes.filter(b=>b!==enemyBox&&segBox(A,B,mkMin(b.minX,b.minY,b.minZ),mkMax(b.maxX,b.top,b.maxZ)));
-      if(hit.length){hit.forEach(b=>{if(b.breakable)cutBox(b,sl);});settleCells();remove=true;break;}
+      if(hit.length){if(sl.invis)revealSlash(sl,q.clone());hit.forEach(b=>{if(b.breakable)cutBox(b,sl);});settleCells();remove=true;break;}
       // игрок
       if(!dead){
         const pb=p.y-height/2;
         if(segBox(A,B,mkMin(p.x-S/2,pb,p.z-S/2),mkMax(p.x+S/2,pb+height,p.z+S/2))){
+          if(sl.invis)revealSlash(sl,q.clone());
           if(blockT>0){const bp=new V3(p.x,p.y+0.2,p.z).addScaledVector(sl.dir,-0.9);blockFlash(bp,60,1.3);hitStop=0.07;}   // отбил: искры
           else if(godMode){blockFlash(new V3(p.x,p.y,p.z),24,0.8);hitStop=0.04;}   // бессмертие: слайд просто рассыпается искрами
           else slicePlayer(sl);
