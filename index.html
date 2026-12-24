@@ -715,7 +715,7 @@ function setBossPhase(n){
   });
   eyeMeshes.forEach(e=>e.material.color.setHex(two?0xff1122:0x00e5ff));
   bossScale=two?1.3:1;BR=two?1.6:1.3;
-  slashSpeed=two?120:96;slashScale=two?3.4:3;
+  slashSpeed=96;slashScale=two?3.4:3;
   BOSS_HP=two?16:8;
   scene.fog.color.setHex(two?0x2a0a14:0x1b1630);scene.background.setHex(two?0x2a0a14:0x1b1630);
   const f=document.getElementById('hpFill');if(f)f.style.background=two?'linear-gradient(90deg,#7a0016,#ff1133)':'linear-gradient(90deg,#ff3344,#ff8a5c)';
