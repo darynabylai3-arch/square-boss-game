@@ -37,6 +37,7 @@
     <button class="big" id="bBoss">Арена босса</button>
     <button class="big" id="bTrain">Тренировка</button>
     <button class="big" id="bSettings">Настройки</button>
+    <button class="big" id="bCred">Титры</button>
     <button class="big" id="bConsole">Консоль</button>
     <button class="big" id="bFull">Полный экран</button>
     <button class="big" id="bName">Сменить имя</button>
@@ -1949,6 +1950,7 @@ function updName(){const b=$m('bName');if(b)b.textContent='Сменить имя
 $m('bName').onclick=askName;
 updName();
 if(!playerName)askName();
+$m('bCred').onclick=()=>showCredits(true);
 
 const credEl=mk('div','credEl'),credSc=mk('div','credSc'),credBtn=mk('button',null,'Закрыть'),credEnd=mk('div','credEnd','КОНЕЦ');
 credEl.appendChild(credSc);credEl.appendChild(credBtn);document.body.appendChild(credEl);
@@ -1958,7 +1960,7 @@ credBtn.onclick=closeCredits;
 addEventListener('keydown',e=>{if(credOn&&(e.code==='Escape'||e.code==='Enter'||e.code==='Space')){e.stopImmediatePropagation();e.preventDefault();closeCredits();}},true);
 const HALL_URL='https://darynabylai3-arch.github.io/square-boss-game/hall.json';
 const ISSUE_URL='https://github.com/darynabylai3-arch/square-boss-game/issues/new';
-let globalHall=null,credBusy=false;
+let globalHall=null,credBusy=false,credMenu=false;
 const credBtn2=mk('button',null,'Записать имя в общий список');credBtn2.style.cssText='left:20px;right:auto';credEl.appendChild(credBtn2);
 credBtn2.onclick=()=>{
   const body='Автоматическая запись в список прошедших игру. Ничего не меняйте: просто нажмите «Submit new issue». Имя попадёт в титры после проверки (около минуты).';
@@ -1975,18 +1977,19 @@ function renderCredits(){
   credSc.appendChild(mk('h1',null,'ТИТРЫ'));
   credSc.appendChild(mk('h3',null,'ntolendi повержен'));
   credSc.appendChild(mk('h3',null,'ИГРУ ПРОШЛИ'));
+  if(!hall.length)credSc.appendChild(mk('div',null,'Пока никто не прошёл игру. Будь первым!'));
   hall.forEach(x=>{
     const d=mk('div',null,x.n);if(x.n.toLowerCase()===playerName.toLowerCase())d.className='me';
     d.appendChild(mk('small',null,new Date(x.t).toLocaleDateString('ru-RU')+(x.g?'':' · ждёт записи в общий список')));credSc.appendChild(d);
   });
-  if(cheatRun)credSc.appendChild(mk('h3',null,'победа с промокодом — имя в список не записано'));
+  if(cheatRun&&!credMenu)credSc.appendChild(mk('h3',null,'победа с промокодом — имя в список не записано'));
   credSc.appendChild(mk('h3',null,'СПАСИБО ЗА ИГРУ'));
   credSc.appendChild(mk('div',null)).style.height='30vh';
   const dur=Math.max(14,10+hall.length*2.2);credSc.style.animation='none';void credSc.offsetWidth;credSc.style.animation='credUp '+dur+'s linear forwards';
   credEnd.style.animationDelay=dur+'s';
 }
-function showCredits(){
-  credBtn2.style.display=cheatRun?'none':'';renderCredits();credEl.appendChild(credEnd);credEl.style.display='block';credOn=true;
+function showCredits(fromMenu){
+  credMenu=!!fromMenu;credBtn2.style.display=(cheatRun||credMenu)?'none':'';renderCredits();credEl.appendChild(credEnd);credEl.style.display='block';credOn=true;
   try{fetch(HALL_URL+'?v='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():null).then(j=>{if(Array.isArray(j)&&credOn){globalHall=j.filter(x=>x&&typeof x.n==='string');renderCredits();}}).catch(()=>{});}catch(e){}
 }
 
