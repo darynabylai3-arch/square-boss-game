@@ -2143,13 +2143,13 @@ function rvMove(mx,mz,dt){
   const rr=Math.hypot(rv.x,rv.z),mr=R-S/2-0.3;if(rr>mr){rv.x*=mr/rr;rv.z*=mr/rr;}
   {const p=player.position;let ex=rv.x-p.x,ez=rv.z-p.z,dd=Math.hypot(ex,ez);if(dd<1.3){if(dd<0.01){ex=1;ez=0;dd=1;}rv.x=p.x+ex/dd*1.3;rv.z=p.z+ez/dd*1.3;}}   // не заходить в игрока
 }
-function rvDash(dx,dz,t){const l=Math.hypot(dx,dz)||1;rv.dx=dx/l*34;rv.dz=dz/l*34;rv.dashT=t;A.sfx('dash');}
+function rvDash(dx,dz,t){const l=Math.hypot(dx,dz)||1;rv.dx=dx/l*42;rv.dz=dz/l*42;rv.dashT=t;A.sfx('dash');}
 function rvCast(){
   const src={x:rv.x,z:rv.z},r=Math.random(),low=rv.hp<=rv.max*0.5;
-  if(r<0.35)throwSlash({src,lead:rnd(0.1,0.4),y0:0.9,a0:0,sc:0.85});
-  else if(r<0.7){const sp=low?1.0:0.7;for(let i=0;i<3;i++)throwSlash({src,off:(i-1)*sp/2,lead:0.15,y0:rnd(0.5,1.2),a0:0,sc:0.85});}
-  else{const t=rnd(0,Math.PI);throwSlash({src,theta:t,lead:0.2,y0:1,a0:0,sc:0.9});throwSlash({src,theta:t+Math.PI/2,lead:0.2,y0:1,a0:0,sc:0.9});}
-  if(low&&Math.random()<0.5)throwSlash({src,lead:0.5,y0:0.9,a0:0,sc:0.85});
+  if(r<0.35)throwSlash({src,lead:rnd(0.1,0.4),y0:0.9,a0:0,sc:0.85,spd:0.7});
+  else if(r<0.7){const sp=low?1.0:0.7;for(let i=0;i<3;i++)throwSlash({src,off:(i-1)*sp/2,lead:0.15,y0:rnd(0.5,1.2),a0:0,sc:0.85,spd:0.7});}
+  else{const t=rnd(0,Math.PI);throwSlash({src,theta:t,lead:0.2,y0:1,a0:0,sc:0.9,spd:0.7});throwSlash({src,theta:t+Math.PI/2,lead:0.2,y0:1,a0:0,sc:0.9,spd:0.7});}
+  if(low&&Math.random()<0.5)throwSlash({src,lead:0.5,y0:0.9,a0:0,sc:0.85,spd:0.7});
 }
 function rvStrike(nx,nz,d){
   const p=player.position;
@@ -2168,10 +2168,10 @@ function rvPhys(dt){
   }else{rv.y=g;rv.vy=0;rv.air=false;}
 }
 function rvJump(nx,nz,d){
-  rv.vy=13.5;rv.air=true;rv.cd.jump=rnd(1.6,2.8);
+  rv.vy=15.5;rv.air=true;rv.cd.jump=rnd(0.9,1.7);
   let jx,jz;
-  if(attackVis>0&&d<6){const sd=Math.random()<0.5?1:-1;jx=-nz*sd*9-nx*5;jz=nx*sd*9-nz*5;}      // уходит от удара вверх и в сторону
-  else{jx=nx*13;jz=nz*13;rv.jumpAtk=d<14;}                                                 // прыжок-сближение: приземляется и сразу рубит
+  if(attackVis>0&&d<6){const sd=Math.random()<0.5?1:-1;jx=-nz*sd*12-nx*7;jz=nx*sd*12-nz*7;}      // уходит от удара вверх и в сторону
+  else{jx=nx*18;jz=nz*18;rv.jumpAtk=d<16;}                                                 // прыжок-сближение: приземляется и сразу рубит
   rv.jx=jx;rv.jz=jz;A.sfx('dash');
 }
 function updateRival(dt){
@@ -2191,18 +2191,18 @@ function updateRival(dt){
   else if(st==='idle'){
     if(d<5.5&&rv.cd.tk<=0&&!rv.air){startChoke();return;}   // «Как слабо…»
     if(attackVis>0&&d<5.5&&rv.cd.block<=0&&!rv.air&&Math.random()<dt*5){rv.state='block';rv.t=0;rv.blockT=0.45;rv.cd.block=1.1;}
-    else if(attackVis>0&&d<5&&!rv.air&&rv.cd.jump<=0&&Math.random()<dt*3){rvJump(nx,nz,d);}
-    else if(attackVis>0&&d<4.2&&rv.cd.dash<=0&&Math.random()<dt*3){const sd=Math.random()<0.5?1:-1;rvDash(-nz*sd*0.8-nx*0.6,nx*sd*0.8-nz*0.6,0.2);rv.cd.dash=0.8;}
-    else if(d<3.8&&rv.cd.atk<=0&&!rv.air){rv.state='windup';rv.t=0;rv.strikeDone=false;rv.cd.atk=rnd(0.45,0.9);}
+    else if(attackVis>0&&d<5.5&&!rv.air&&rv.cd.jump<=0&&Math.random()<dt*7){rvJump(nx,nz,d);}
+    else if(attackVis>0&&d<5&&rv.cd.dash<=0&&Math.random()<dt*7){const sd=Math.random()<0.5?1:-1;rvDash(-nz*sd*0.8-nx*0.6,nx*sd*0.8-nz*0.6,0.2);rv.cd.dash=0.5;}
+    else if(d<3.8&&rv.cd.atk<=0&&!rv.air){rv.state='windup';rv.t=0;rv.strikeDone=false;rv.cd.atk=rnd(0.35,0.7);}
     else if(d>6&&rv.cd.cast<=0&&!rv.air){rv.state='castUp';rv.t=0;rv.castDone=false;rv.cd.cast=low?rnd(0.9,1.7):rnd(1.4,2.4);}
-    else if(d>6&&!rv.air&&rv.cd.jump<=0&&Math.random()<dt*1.2){rvJump(nx,nz,d);}
-    else if(d>6&&rv.cd.dash<=0&&Math.random()<dt*1.5){const sd=Math.random()<0.5?1:-1;rvDash(nx*0.7+(-nz)*sd*0.7,nz*0.7+nx*sd*0.7,0.2);rv.cd.dash=0.9;}   // рывок по дуге
-    else if(d>3.2){const sp=13;mx=nx*sp-nz*Math.sin(p3.clock*2.3)*5;mz=nz*sp+nx*Math.sin(p3.clock*2.3)*5;}
-    else if(d<2.0){mx=-nx*5;mz=-nz*5;}
+    else if(d>5&&!rv.air&&rv.cd.jump<=0&&Math.random()<dt*2.2){rvJump(nx,nz,d);}
+    else if(d>5&&rv.cd.dash<=0&&Math.random()<dt*2.5){const sd=Math.random()<0.5?1:-1;rvDash(nx*0.7+(-nz)*sd*0.7,nz*0.7+nx*sd*0.7,0.2);rv.cd.dash=0.55;}   // рывок по дуге
+    else if(d>3.2){const sp=18;mx=nx*sp-nz*Math.sin(p3.clock*2.8)*7;mz=nz*sp+nx*Math.sin(p3.clock*2.8)*7;}
+    else if(d<2.0){mx=-nx*7;mz=-nz*7;}
     if(rv.air){mx=rv.jx;mz=rv.jz;}
-  }else if(st==='windup'){mx=nx*3;mz=nz*3;if(rv.t>=0.2){rv.state='strike';rv.t=0;}}
-  else if(st==='strike'){mx=nx*15;mz=nz*15;if(!rv.strikeDone){rv.strikeDone=true;A.sfx('swing');rvStrike(nx,nz,d);}if(rv.state==='strike'&&rv.t>=0.15){rv.state='recover';rv.t=0;}}
-  else if(st==='recover'){if(rv.t>=0.22){rv.state='idle';rv.t=0;}}
+  }else if(st==='windup'){mx=nx*3;mz=nz*3;if(rv.t>=0.15){rv.state='strike';rv.t=0;}}
+  else if(st==='strike'){mx=nx*19;mz=nz*19;if(!rv.strikeDone){rv.strikeDone=true;A.sfx('swing');rvStrike(nx,nz,d);}if(rv.state==='strike'&&rv.t>=0.15){rv.state='recover';rv.t=0;}}
+  else if(st==='recover'){if(rv.t>=0.15){rv.state='idle';rv.t=0;}}
   else if(st==='block'){if(rv.t>=0.45){rv.state='idle';rv.t=0;}}
   else if(st==='castUp'){if(rv.t>=0.38&&!rv.castDone){rv.castDone=true;rvCast();}if(rv.t>=0.6){rv.state='idle';rv.t=0;}}
   else if(st==='stagger'){if(rv.t>=0){mx=-nx*3;mz=-nz*3;}if(rv.t>=0.34){rv.state='idle';rv.t=0;}}
