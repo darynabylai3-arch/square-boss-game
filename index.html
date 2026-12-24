@@ -1067,7 +1067,7 @@ function updateTransition(dt,p){
   if(bossTrans<=0){bossTrans=0;brain.y=0;nextPlan=atkClock+1.2;brain.recover=0.4;toast('Босс в ярости!');if(!quiz.state)A.music('boss2');}
 }
 function updateEnemy(dt){
-  if(enemyDead){enemyRespawnT-=dt;if(enemyRespawnT<=0){reviveEnemy();toast('Враг вернулся');}return;}
+  if(enemyDead){if(p3.on){updateSlashes(dt,player.position);return;}enemyRespawnT-=dt;if(enemyRespawnT<=0){reviveEnemy();toast('Враг вернулся');}return;}
   const p=player.position;
   if(bossTrans>0){updateTransition(dt,p);return;}
   if(grab.state){grabBoss(dt,p);return;}
@@ -1087,6 +1087,10 @@ function updateEnemy(dt){
   // предупреждение: враг мигает перед каждой новой атакой
   const warn=events.some(e=>e.warn&&e.at-atkClock<0.8);
   animateEnemy(dt,warn);
+  updateSlashes(dt,p);
+}
+// полёт слайдов (общий для босса и двойника: когда босс мёртв, слайды всё равно должны лететь)
+function updateSlashes(dt,p){
   for(let i=slashes.length-1;i>=0;i--){
     const sl=slashes[i];
     let remove=false;
@@ -2175,6 +2179,7 @@ function updateRival(dt){
   const p=player.position;p3.clock+=dt;
   for(const k in rv.cd)rv.cd[k]=Math.max(0,rv.cd[k]-dt);
   rv.t+=dt;rv.blockT=Math.max(0,rv.blockT-dt);rv.dashT=Math.max(0,rv.dashT-dt);
+  if(lastP&&dt>0)pvel.lerp(new V3((p.x-lastP.x)/dt,0,(p.z-lastP.z)/dt),0.3);lastP=p.clone();   // скорость игрока для упреждения разрезов
   const wasAir=rv.air;rvPhys(dt);
   const dx=p.x-rv.x,dz=p.z-rv.z,d=Math.hypot(dx,dz)||1,nx=dx/d,nz=dz/d;
   let df=Math.atan2(dx,dz)-rv.face;df=Math.atan2(Math.sin(df),Math.cos(df));rv.face+=df*Math.min(1,dt*(rv.state==='strike'?3:16));
