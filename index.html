@@ -343,7 +343,7 @@ function bossHit(q,line,fwd,th){
   gl.position.copy(q);gl.quaternion.copy(tr.quaternion);scene.add(gl);
   slashFx.push({a:tr,b:gl,life:0.28,max:0.28});
   updHp();
-  if(bossHp<=0){if(bossPhase===1){startPhase2(q);}else{sliceEnemy({m:{position:q},line,dir:fwd});bossHp=BOSS_HP;}}
+  if(bossHp<=0){if(bossPhase===1){startPhase2(q);}else{startVictory(q);}}
   else toast(bossHp+' / '+BOSS_HP);
 }
 function doAttackHit(){
@@ -714,6 +714,7 @@ function sliceEnemy(sl){
   toast('Враг разрублен надвое!');
 }
 function reviveEnemy(){
+  if(typeof resetVictory==='function')resetVictory();
   if(mode==='train'){setBossPhase(1);bossTrans=0;enemyModel.visible=false;enemyDead=true;enemyRespawnT=1e9;enemyBox.top=0.001;events.length=0;slashes.forEach(x=>scene.remove(x.m));slashes.length=0;leapRing.visible=false;updHp();return;}
   setBossPhase(1);bossTrans=0;EN.x=0;EN.z=0;brain.y=0;brain.leap=null;brain.back=null;brain.recover=0;brain.leapCd=5;brain.backCd=2;leapRing.visible=false;bossHp=BOSS_HP;bossStagger=0;updHp();enemyModel.visible=true;enemyDead=false;enemyBox.top=2;events.length=0;nextPlan=atkClock+2;}
 
@@ -1160,8 +1161,8 @@ function rebind(a,code){
   b[a]=code;saveSettings();applySettings();
 }
 function openMenuMain(){
-  $m('mTitle').textContent=started?'ПАУЗА':'ГЛАВНОЕ МЕНЮ';
-  $m('bResume').style.display=started?'block':'none';$m('bRestart').style.display=started?'block':'none';
+  $m('mTitle').textContent=victory?'ПОБЕДА!':started?'ПАУЗА':'ГЛАВНОЕ МЕНЮ';
+  $m('bResume').style.display=(started&&!victory)?'block':'none';$m('bRestart').style.display=started?'block':'none';
   $m('mCon').style.display='none';
 }
 function startMap(m){mode=m;started=true;resetWorld();setPaused(false);updTrain();}
@@ -1210,6 +1211,7 @@ function kd(e){
   if(e.code===settings.binds.fullscreen&&!e.repeat){e.preventDefault();toggleFullscreen();return;}
   if(e.code==='Escape'){e.preventDefault();if(!started)return;if(performance.now()-lockPausedAt<200)return;setPaused(!paused);return;} // тот же Esc, что отпустил курсор, не должен сразу закрыть меню
   if(paused)return;
+  if(vic.state)return;
   if(quiz.state){const n={Digit1:0,Digit2:1,Digit3:2,Digit4:3,Numpad1:0,Numpad2:1,Numpad3:2,Numpad4:3}[e.code];if(n!==undefined&&n<quiz.opts.length)quizAnswer(n);return;}
   const b=settings.binds;
   if(!e.repeat){
@@ -1367,6 +1369,7 @@ function loop(t){
     if(sp.life<=0){scene.remove(sp.m);sp.m.material.dispose();sparks.splice(i,1);}
   }
   shield.visible=false;updateDummy(dt);
+  if(vic.state){victoryTick(dt);renderer.render(scene,camera);requestAnimationFrame(loop);return;} // победа: речь и распад босса
   if(quiz.state){quizTick(dt);renderer.render(scene,camera);requestAnimationFrame(loop);return;} // вступительный вопрос босса
   updateLock(dt);
   if(dead){
@@ -1655,6 +1658,112 @@ function quizTick(dt){
   if(quiz.shake>0){quiz.shake=Math.max(0,quiz.shake-dt);const m=quiz.shake*0.6;cx+=rnd(-m,m);cy+=rnd(-m,m);cz+=rnd(-m,m);}
   camera.position.set(cx,cy,cz);camera.lookAt(EN.x,2.6+brain.y*0.4,EN.z);
   updateBodies(dt);
+}
+
+// ===== Победа: полуживой босс говорит речь, затем рассыпается светящимися частицами и улетает прахом =====
+const vic={state:null,t:0,line:0,tw:null,camA:0,cut:0,parts:[],plane:new THREE.Plane(new THREE.Vector3(0,-1,0),20),disc:null,wait:0};
+let victory=false;
+{
+  const st=document.createElement('style');
+  st.textContent=`#vicB{position:fixed;inset:0;display:none;z-index:31;pointer-events:none;align-items:center;justify-content:center;flex-direction:column;font-family:system-ui,sans-serif;color:#fff;text-align:center}
+  #vicB h1{margin:0;font-size:min(14vw,120px);letter-spacing:.18em;color:#ffe9a6;text-shadow:0 0 30px #ffb300,0 0 80px #ff7a00,0 4px 10px #000;animation:vb 1.4s cubic-bezier(.2,1.4,.3,1) both}
+  #vicB p{margin:12px 0 0;font-size:min(5vw,28px);letter-spacing:.2em;text-shadow:0 0 14px #ffb300,0 2px 6px #000;animation:vp 1.2s .6s both}
+  @keyframes vb{0%{transform:scale(3);opacity:0;letter-spacing:.8em}100%{transform:none;opacity:1}}
+  @keyframes vp{from{opacity:0;transform:translateY(20px)}to{opacity:1;transform:none}}`;
+  document.head.appendChild(st);
+}
+const vicB=document.createElement('div');vicB.id='vicB';const vicH1=document.createElement('h1');vicH1.textContent='ПОБЕДА';const vicP=document.createElement('p');vicP.textContent='ФИНАЛ: 40 / 40';vicB.appendChild(vicH1);vicB.appendChild(vicP);document.body.appendChild(vicB);
+const ptGeo=new THREE.BoxGeometry(1,1,1);
+const ptMats=[0xffd45a,0xffa030,0xff6a2a,0xfff2c0,0xff3b3b].map(c=>new THREE.MeshBasicMaterial({color:c,blending:THREE.AdditiveBlending,depthWrite:false})); // общие материалы: меньше нагрузка
+const vicDiscMat=new THREE.MeshBasicMaterial({color:0xffb347,transparent:true,opacity:0.7,blending:THREE.AdditiveBlending,side:THREE.DoubleSide,depthWrite:false});
+vic.disc=new THREE.Mesh(new THREE.RingGeometry(0.2,1,40),vicDiscMat);vic.disc.rotation.x=-Math.PI/2;vic.disc.visible=false;scene.add(vic.disc);
+function setClip(on){
+  enemyModel.traverse(o=>{if(o.material){o.material.clippingPlanes=on?[vic.plane]:[];o.material.needsUpdate=true;}});
+}
+function startVictory(q){
+  vic.state='hit';vic.t=0;vic.line=0;vic.tw=null;vic.camA=Math.random()*6.28;vic.wait=0;
+  events.length=0;slashes.forEach(x=>scene.remove(x.m));slashes.length=0;leapRing.visible=false;
+  brain.leap=null;brain.back=null;brain.y=0;bossHp=0;updHp();hpBar.style.display='none';
+  hitStop=0.35;blockFlash(q,90,1.8);waveT=0.0001;
+  qzOpts.innerHTML='';qzTx.textContent='';qzTmBox.style.visibility='hidden';qzHint.style.visibility='hidden';
+  qzEl.classList.remove('bad','good','show');qzEl.style.display='block';void qzEl.offsetWidth;qzEl.classList.add('on');
+  toast('Босс повержен!');
+}
+const VIC_LINES=['Кха... Невероятно... Ты и правда победил меня.','Ты настоящий красавчик! Я вижу будущее: ты сдашь финал на 40 из 40!'];
+function vicSay(text){vic.tw={full:text,i:0,acc:0};qzTx.classList.add('cur');qzTx.textContent='';}
+function vicSpawn(n){
+  const sc=bossScale,y=Math.max(0.05,vic.cut);
+  const rad=y>3.0?0.8:y>1.8?1.5:1.9;
+  for(let i=0;i<n;i++){
+    const a=Math.random()*6.28,r=Math.sqrt(Math.random())*rad;
+    const sz=0.07+Math.random()*0.2;
+    const m=new THREE.Mesh(ptGeo,pick(ptMats));
+    m.position.set(EN.x+Math.cos(a)*r,y+(Math.random()-.5)*0.3,EN.z+Math.sin(a)*r);
+    m.scale.setScalar(sz);m.rotation.set(Math.random()*6,Math.random()*6,Math.random()*6);
+    scene.add(m);
+    const life=1.5+Math.random()*1.5;
+    vic.parts.push({m,sz,life,max:life,v:new V3(rnd(2.5,7),rnd(0.8,3.6),rnd(-2.5,2.5)),w:new V3(rnd(-4,4),rnd(-4,4),rnd(-4,4)),ph:Math.random()*6});
+  }
+}
+function victoryTick(dt){
+  vic.t+=dt;const cam=camera.position;
+  // печать речи
+  if(vic.tw){const w=vic.tw;w.acc+=dt*34;while(w.acc>=1&&w.i<w.full.length){w.i++;w.acc-=1;}
+    qzTx.textContent=w.full.slice(0,w.i);
+    if(w.i>=w.full.length){vic.tw=null;qzTx.classList.remove('cur');vic.wait=vic.line===0?1.0:1.6;vic.line++;}}
+  if(vic.state==='hit'&&vic.t>1.1){vic.state='speech';qzEl.classList.add('show');vicSay(VIC_LINES[0]);}
+  if(vic.state==='speech'&&!vic.tw&&vic.wait>0){vic.wait-=dt;if(vic.wait<=0){vic.wait=0;if(vic.line<VIC_LINES.length)vicSay(VIC_LINES[vic.line]);else{vic.state='dissolve';vic.t=0;qzEl.classList.remove('show');vic.cut=4.7;setClip(true);vic.disc.visible=true;toast('...');}}}
+  // босс: полуживой — стоит на коленях, мерцает
+  const tt=performance.now()/1000;
+  if(vic.state!=='after'&&vic.state!=='banner'){
+    enemyModel.rotation.y=Math.atan2(cam.x-EN.x,cam.z-EN.z);
+    brain.crouch=1;
+    animateEnemy(dt,false);
+    eBody.rotation.x=0.32;eBody.rotation.z=0.05*Math.sin(tt*3);
+    eArmL.rotation.x=0.35;eArmR.rotation.x=0.25;
+    const pulse=0.5+0.5*Math.sin(tt*7+Math.sin(tt*2.3)*2);
+    coatMats.forEach(m=>m.emissive.setRGB(0.45*pulse+0.1,0.14*pulse,0.02));
+    eyeMeshes.forEach(e=>e.material.color.setHex(Math.floor(tt*9)%3===0?0x330008:0xff1122));
+    p2Out.scale.setScalar(Math.max(0.25,1-vic.t*0.12));p2Light.intensity=0.5+0.5*pulse;
+  }
+  if(vic.state==='dissolve'){
+    const T=3.6,k=Math.min(1,vic.t/T);
+    vic.cut=4.7*(1-k)-0.1;
+    vic.plane.constant=vic.cut;
+    vic.disc.position.set(EN.x,Math.max(0.05,vic.cut),EN.z);vic.disc.scale.setScalar(vic.cut>3.0?0.9:vic.cut>1.8?1.6:2.0);vicDiscMat.opacity=0.8*(1-k*0.6);
+    vicSpawn(Math.ceil(dt*330));
+    if(Math.random()<0.5)blockFlash(new V3(EN.x+rnd(-1,1),Math.max(0.3,vic.cut),EN.z+rnd(-1,1)),3,0.4);
+    if(k>=1){
+      setClip(false);enemyModel.visible=false;enemyDead=true;enemyRespawnT=1e9;enemyBox.top=0.001;vic.disc.visible=false;
+      vic.state='after';vic.t=0;
+    }
+  }
+  if(vic.state==='after'&&vic.t>2.2){vic.state='banner';vic.t=0;vicB.style.display='flex';vicH1.style.animation='none';void vicB.offsetWidth;vicH1.style.animation='';qzEl.classList.remove('on');}
+  if(vic.state==='banner'&&vic.t>3.8){
+    vic.state=null;victory=true;vicB.style.display='none';qzEl.style.display='none';
+    setPaused(true);
+  }
+  // частицы: летят вверх и в сторону, мерцают, истаивают
+  for(let i=vic.parts.length-1;i>=0;i--){
+    const p=vic.parts[i];p.life-=dt;
+    if(p.life<=0){scene.remove(p.m);vic.parts.splice(i,1);continue;}
+    const u=p.life/p.max;
+    p.m.position.addScaledVector(p.v,dt);p.v.y+=0.6*dt;p.v.x+=1.2*dt;           // ветер уносит прах
+    p.m.position.z+=Math.sin(tt*2+p.ph)*0.6*dt;
+    p.m.rotation.x+=p.w.x*dt;p.m.rotation.y+=p.w.y*dt;
+    p.m.scale.setScalar(p.sz*Math.min(1,u*1.8)*(0.75+0.25*Math.sin(tt*18+p.ph*5)));   // истаивают, мерцая
+  }
+  // кинематографичная камера: медленный облёт с наездом
+  vic.camA+=dt*0.25;
+  const r=(vic.state==='dissolve'||vic.state==='after'||vic.state==='banner')?14:9,hgt=3.0+1.0*Math.sin(vic.camA*0.6);
+  let cx=EN.x+Math.sin(vic.camA)*r,cz=EN.z+Math.cos(vic.camA)*r;
+  camera.position.set(cx,hgt+(vic.state==='dissolve'?vic.t*0.6:0),cz);camera.lookAt(EN.x,2.6,EN.z);
+  updateBodies(dt);
+}
+function resetVictory(){
+  vic.state=null;victory=false;setClip(false);vic.disc.visible=false;vicB.style.display='none';
+  for(const p of vic.parts)scene.remove(p.m);vic.parts.length=0;
+  p2Out.scale.setScalar(1);eBody.rotation.set(0,0,0);brain.crouch=0;
 }
 updHp();
 setPaused(true);
