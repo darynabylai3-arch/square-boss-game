@@ -313,10 +313,16 @@ function partialCut(q,line,fwd){
 // ===== Босс получает удары: здоровье, реакция, красивая вспышка клинка =====
 let BOSS_HP=8;let bossHp=BOSS_HP,bossStagger=0,bossKick=new THREE.Vector3(),hitStop=0,slashFx=[];
 const hpBar=document.createElement('div');
-hpBar.style.cssText='position:fixed;top:18px;left:50%;transform:translateX(-50%);width:42%;max-width:560px;height:14px;background:#0008;border:2px solid #fff8;border-radius:8px;overflow:hidden;display:none';
-hpBar.innerHTML='<div id="hpFill" style="height:100%;width:100%;background:linear-gradient(90deg,#ff3344,#ff8a5c);transition:width .15s"></div>';
+hpBar.style.cssText='position:fixed;bottom:34px;left:50%;transform:translateX(-50%);width:46%;max-width:620px;display:none;text-align:center;font:bold 22px sans-serif;color:#fff;text-shadow:0 2px 6px #000;letter-spacing:2px;pointer-events:none';
+hpBar.innerHTML='<div id="hpName" style="margin-bottom:4px">ntolendi</div><div style="height:16px;background:#0009;border:2px solid #fffa;border-radius:8px;overflow:hidden"><div id="hpFill" style="height:100%;width:100%;background:linear-gradient(90deg,#ff3344,#ff8a5c);transition:width .15s"></div></div><div id="hpNum" style="font-size:15px;margin-top:3px;letter-spacing:1px"></div>';
 document.body.appendChild(hpBar);
-function updHp(){hpBar.style.display=enemyDead?'none':'block';(document.getElementById('hpFill')||{style:{}}).style.width=Math.max(0,bossHp/BOSS_HP*100)+'%';}
+function updHp(){
+  hpBar.style.display=enemyDead?'none':'block';
+  const f=document.getElementById('hpFill'),n=document.getElementById('hpNum'),nm=document.getElementById('hpName');
+  if(f)f.style.width=Math.max(0,bossHp/BOSS_HP*100)+'%';
+  if(n)n.textContent=Math.max(0,bossHp)+' / '+BOSS_HP;
+  if(nm)nm.textContent=bossPhase===2?'ntolendi — II':'ntolendi';
+}
 function bossHit(q,line,fwd,th){
   brainPunish(0.45);brain.sinceHit=0;if(brain.backCd>1.2)brain.backCd=1.2;bossHp--;bossStagger=bossPhase===2?0.28:0.45;bossKick.copy(fwd).multiplyScalar(1);hitStop=0.09;
   blockFlash(q,46,1.1);
@@ -1392,6 +1398,7 @@ function loop(t){
   renderer.render(scene,camera);
   requestAnimationFrame(loop);
 }
+updHp();
 requestAnimationFrame(loop);
 </script>
 </body>
