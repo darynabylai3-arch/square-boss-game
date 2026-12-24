@@ -539,7 +539,7 @@ function partialCut(q,line,fwd){
 
 // ===== Босс получает удары: здоровье, реакция, красивая вспышка клинка =====
 const gfx={items:[],shake:0};
-const grab={kind:'net',sl:0,head:0,rival:false,state:null,t:0,n:0,clock:0,last:-99,from:new THREE.Vector3(),hold:new THREE.Vector3(),to:new THREE.Vector3()};   // захват: босс хватает того, кто бьёт вплотную 4+ раз
+const grab={jn:0,jl:-99,want:false,kind:'net',sl:0,head:0,rival:false,state:null,t:0,n:0,clock:0,last:-99,from:new THREE.Vector3(),hold:new THREE.Vector3(),to:new THREE.Vector3()};   // захват: босс хватает того, кто бьёт вплотную 4+ раз
 const p3={on:false,state:null,t:0,clock:0,parts:[],shards:[],cap:null,choke:{on:false,t:0,m:0,x:0,z:0,y0:0}};   // 3-я фаза: двойник игрока
 const rv={hp:14,max:14,x:0,z:0,y:0,vy:0,jx:0,jz:0,air:false,jumpAtk:false,face:0,mvx:0,mvz:0,state:'idle',t:0,blockT:0,dashT:0,dx:0,dz:0,strikeDone:false,castDone:false,walk:0,cd:{atk:1,cast:1.5,dash:1,block:0,tk:4,jump:2}};
 let BOSS_HP=8;let bossHp=BOSS_HP,bossStagger=0,bossKick=new THREE.Vector3(),hitStop=0,slashFx=[];
@@ -1635,7 +1635,7 @@ function updateDummy(dt){
   dummyMats.forEach(m=>m.emissive.setHex(dummy.flash>0?0x555555:0x000000));
 }
 function resetWorld(){
-  p3Reset();cheatRun=godMode;clearGfx();grab.state=null;grab.n=0;grab.head=0;grab.kind='net';grab.last=-99;player.rotation.x=0;
+  p3Reset();cheatRun=godMode;clearGfx();grab.state=null;grab.n=0;grab.head=0;grab.jn=0;grab.want=false;grab.kind='net';grab.last=-99;player.rotation.x=0;
   respawn();
   for(const b of bodies)scene.remove(b.mesh);bodies.length=0;
   for(const b of [...boxes])if(b.breakable){scene.remove(b.mesh);boxes.splice(boxes.indexOf(b),1);}
@@ -1776,7 +1776,13 @@ function loop(t){
   }
   if(jumpReq){
     jumpReq=false;
-    if(onGround){vy=JUMP;onGround=false;}
+    if(onGround){
+      vy=JUMP;onGround=false;
+      if(mode==='boss'&&bossPhase===2&&bossTrans<=0&&!enemyDead&&!grab.state&&!p3.on&&!quiz.state&&!vic.state&&Math.hypot(p.x-EN.x,p.z-EN.z)<3.2*bossScale){
+        grab.jn=(grab.clock-grab.jl>6?0:grab.jn)+1;grab.jl=grab.clock;   // 3 прыжка вплотную к боссу подряд
+        if(grab.jn>=3){grab.jn=0;grab.want=true;}
+      }else grab.jn=0;
+    }
   }
   if(dashReq){
     dashReq=false;
@@ -1815,12 +1821,7 @@ function loop(t){
   if(vy<=0&&p.y-height/2<=ground){p.y=ground+height/2;vy=0;onGround=true;}
   else onGround=false;
   if(grab.state)updateGrab(dt);
-  else if(mode==='boss'&&bossPhase===2&&bossTrans<=0&&!enemyDead&&!dead&&!quiz.state&&!vic.state&&!p3.on){   // прыгнул на голову боссу — схватит и дважды ударит об землю
-    const feet=p.y-height/2;
-    if(Math.abs(p.x-EN.x)<bossScale+0.3&&Math.abs(p.z-EN.z)<bossScale+0.3&&Math.abs(feet-enemyBox.top)<0.5&&vy<=0.5){grab.head+=dt;if(grab.head>0.2){grab.clock+=dt;startGrab('slam');}}
-    else grab.head=Math.max(0,grab.head-dt*2);
-    grab.clock+=dt;
-  }
+  else if(grab.want){grab.want=false;grab.clock+=dt;if(!dead&&!enemyDead)startGrab('slam');}
   else{grab.clock+=dt;if(p3.choke.on)updateChoke(dt);}
   updateEnemy(dt);updateRival(dt);updateBodies(dt);updGfx(dt);
   sun.position.set(p.x+10,p.y+20,p.z+8);sun.target.position.set(p.x,0,p.z);
@@ -2126,9 +2127,9 @@ function groundBreak(x,z,big){
     m.scale.set(w,0.5*S,w*0.8);m.position.set(x+Math.cos(a)*r,0,z+Math.sin(a)*r);m.rotation.set(0,Math.random()*6.28,0);scene.add(m);
     gfx.items.push({k:'slab',m,t:0,tilt:new V3(Math.cos(a)*(0.35+Math.random()*0.3),0,Math.sin(a)*(0.35+Math.random()*0.3)).multiplyScalar(-1),life:5.5,y0:0.15*S});
   }
-  const n=Math.floor(26*Math.min(1.4,big));
+  const n=Math.floor(18*Math.min(1.4,big));
   for(let i=0;i<n;i++){   // обломки
-    const a=Math.random()*6.283,r=Math.random()*3.2*S,sz=(0.25+Math.random()*0.7)*S;
+    const a=Math.random()*6.283,r=Math.random()*3.2*S,sz=(0.15+Math.random()*0.38)*S;
     const m=new THREE.Mesh(rubbleGeo,new THREE.MeshStandardMaterial({color:i%4===0?0x2a2832:0x6a6978,roughness:1}));m.castShadow=true;m.scale.set(sz,sz*(0.6+Math.random()*0.6),sz);
     m.position.set(x+Math.cos(a)*r,0.3,z+Math.sin(a)*r);scene.add(m);
     const sp=(5+Math.random()*10)*Math.min(1.3,big);
@@ -2159,7 +2160,7 @@ function grabEdge(){   // край арены (в случайную сторо�
 }
 function startGrab(kind){
   const p=player.position;
-  grab.kind=kind||'net';grab.sl=0;grab.head=0;grab.tilt=0;
+  grab.kind=kind||'net';grab.sl=0;grab.head=0;grab.jn=0;grab.want=false;grab.tilt=0;
   grab.state='seize';grab.t=0;grab.n=0;
   grab.from.copy(p);
   let dx=p.x-EN.x,dz=p.z-EN.z;
@@ -2171,14 +2172,23 @@ function startGrab(kind){
   dashX=dashZ=0;vy=0;blockT=0;blockVis=0;attackVis=0;dashEl=99;
   A.sfx('roar');toast('Босс схватил тебя!');
 }
+const SLAM_T={lift:0.8,liftLast:0.6,slam:0.24,rest:0.7};
+function slamPose(){   // [правая рука, левая, наклон корпуса] — по ключевым кадрам: замах, пик с дрожью, оттяжка, удар, отдача
+  const st=grab.state,t=grab.t,E=k=>k*k*(3-2*k),L=(a,b,k)=>a+(b-a)*k;
+  if(st==='seize'){const e=E(Math.min(1,t/0.4));return [L(-0.15,-1.55,e),L(-0.15,-0.3,e),L(0,0.05,e)];}
+  if(st==='lift'){
+    const T=grab.sl<2?SLAM_T.lift:SLAM_T.liftLast,u=Math.min(1,t/T),a0=grab.sl>0?-0.5:-1.55,t0=grab.sl>0?1.05:0.05;
+    if(u<0.6){const e=E(u/0.6);return [L(a0,-2.9,e),L(grab.sl>0?0.7:-0.3,0.35,e),L(t0,-0.4,e)];}
+    const h=(u-0.6)/0.4;return [-2.9+0.05*Math.sin(t*55)*(1-h*0.5),0.35,L(-0.4,-0.58,h*h)];   // замер на пике, лёгкая дрожь и оттяжка назад
+  }
+  if(st==='slam'){const u=Math.min(1,t/SLAM_T.slam),e=u*u*u;return [L(-2.9,-0.5,e),L(0.35,0.7,e),L(-0.58,1.05,e)];}
+  const u=Math.min(1,t/SLAM_T.rest),o=Math.sin(Math.min(1,u/0.35)*Math.PI)*(1-u);   // отдача: корпус пружинит после удара
+  return [-0.5-0.35*o,0.7,1.05+0.2*o];
+}
 function grabBoss(dt,p){
   if(grab.kind==='slam'&&grab.state!=='throw'){   // хватает правой рукой, замахивается и бьёт добычей о землю
     enemyModel.rotation.y=grab.face;animateEnemy(dt,false);
-    const st=grab.state,k=Math.min(1,dt*(st==='slam'?45:16));
-    let aR=-1.55,aL=-0.3,tl=0.05;
-    if(st==='lift'){aR=-2.9;aL=0.35;tl=-0.3;}else if(st==='slam'||st==='rest'){aR=-0.5;aL=0.7;tl=1.05;}
-    eArmR.rotation.x+=(aR-eArmR.rotation.x)*k;eArmL.rotation.x+=(aL-eArmL.rotation.x)*k;
-    grab.tilt+=(tl-grab.tilt)*k;eBody.rotation.x=grab.tilt;brain.crouch=0;return;
+    const q=slamPose();eArmR.rotation.x=q[0];eArmL.rotation.x=q[1];grab.tilt=q[2];eBody.rotation.x=q[2];brain.crouch=0;return;
   }
   enemyModel.rotation.y=Math.atan2(p.x-EN.x,p.z-EN.z);
   animateEnemy(dt,false);
@@ -2201,15 +2211,15 @@ function updateGrab(dt){
       p.x=hp.x;p.z=hp.z;p.y=Math.max(height/2+0.05,hp.y-0.1);player.rotation.y=grab.face+Math.PI;
       if(st==='lift'){
         player.rotation.x=0.5;
-        const lt=grab.sl<2?0.5:GR.lift;
+        const lt=grab.sl<2?SLAM_T.lift:SLAM_T.liftLast;
         if(grab.t>=lt){if(grab.sl<2){grab.state='slam';grab.t=0;A.sfx('swing');}else{grab.state='throw';grab.t=0;grab.from.set(p.x,p.y,p.z);grab.tilt=0;A.sfx('swing');A.sfx('vac');}}
       }else if(st==='slam'){
         player.rotation.x=1.3;
-        if(grab.t>=0.2){grab.sl++;grab.state='rest';grab.t=0;hitStop=0.14;p.y=height/2+0.05;
+        if(grab.t>=SLAM_T.slam){grab.sl++;grab.state='rest';grab.t=0;hitStop=0.14;p.y=height/2+0.05;
           groundBreak(p.x,p.z,grab.sl===1?1:1.5);blockFlash(new V3(p.x,0.3,p.z),70,1.8);A.sfx('hit');A.sfx('dust');A.sfx('chop');A.sfx('roar');}
       }else if(st==='rest'){
         player.rotation.x=1.3;p.y=height/2+0.05;
-        if(grab.t>=0.45){grab.state='lift';grab.t=0;A.sfx('swing');}
+        if(grab.t>=SLAM_T.rest){grab.state='lift';grab.t=0;A.sfx('swing');}
       }
     }
     return;
