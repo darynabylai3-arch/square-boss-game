@@ -39,6 +39,7 @@
     <button class="big" id="bSettings">Настройки</button>
     <button class="big" id="bConsole">Консоль</button>
     <button class="big" id="bFull">Полный экран</button>
+    <button class="big" id="bName">Сменить имя</button>
     <button class="big" id="bRestart" style="display:none">Заново</button></div>
   <div id="mCon" style="display:none"><h2>КОНСОЛЬ</h2>
     <div style="display:flex;gap:8px"><input id="conIn" type="text" autocomplete="off" spellcheck="false" placeholder="введи промокод" style="flex:1;background:#0f1218;color:#fff;border:1px solid #475066;border-radius:6px;padding:9px;font-size:15px"><button id="conOk">OK</button></div>
@@ -1898,6 +1899,78 @@ vic.disc=new THREE.Mesh(new THREE.RingGeometry(0.2,1,40),vicDiscMat);vic.disc.ro
 function setClip(on){
   enemyModel.traverse(o=>{if(o.material){o.material.clippingPlanes=on?[vic.plane]:[];o.material.needsUpdate=true;}});
 }
+// ===== Имя игрока, список прошедших игру и титры (хранится в этом браузере) =====
+let playerName='';
+try{playerName=(localStorage.getItem('sq-name')||'').slice(0,16);}catch(e){}
+const hallLoad=()=>{try{const a=JSON.parse(localStorage.getItem('sq-hall')||'[]');return Array.isArray(a)?a:[];}catch(e){return[];}};
+function hallAdd(name){
+  const a=hallLoad(),n=(name||'Безымянный рыцарь').slice(0,16),e=a.find(x=>x.n===n);
+  if(e)e.w=(e.w||1)+1;else a.push({n,t:Date.now(),w:1});
+  try{localStorage.setItem('sq-hall',JSON.stringify(a.slice(-200)));}catch(er){}
+}
+{
+  const st=document.createElement('style');
+  st.textContent=`#nameEl,#credEl{position:fixed;inset:0;display:none;z-index:60;font-family:system-ui,sans-serif;color:#fff;text-align:center}
+  #nameEl{align-items:center;justify-content:center;flex-direction:column;background:radial-gradient(ellipse at center,#1a1020 0%,#050308 80%)}
+  #nameEl h1{margin:0 0 6px;font-size:min(9vw,54px);letter-spacing:.12em;color:#ffe9a6;text-shadow:0 0 24px #ff7a00}
+  #nameEl p{margin:0 0 22px;color:#b8a8c8;font-size:min(4vw,18px)}
+  #nameEl input{width:min(80vw,340px);padding:12px 14px;font-size:20px;text-align:center;background:#0f1218;color:#fff;border:1px solid #7a5a1a;border-radius:8px;outline:none}
+  #nameEl input:focus{border-color:#e0b040;box-shadow:0 0 14px #e0b04066}
+  #nameEl button,#credEl button{margin-top:16px;padding:11px 30px;font-size:18px;background:#7a5a1a;color:#fff;border:1px solid #e0b040;border-radius:8px;cursor:pointer}
+  #nameEl button:hover,#credEl button:hover{background:#9a7424}
+  #credEl{background:#000;overflow:hidden}
+  #credSc{position:absolute;left:0;right:0;top:0;padding:0 8vw;animation:credUp linear forwards}
+  #credSc h1{margin:0 0 8px;font-size:min(10vw,64px);letter-spacing:.2em;color:#ffe9a6;text-shadow:0 0 24px #ff7a00}
+  #credSc h3{margin:46px 0 14px;font-size:min(4.5vw,20px);letter-spacing:.3em;color:#b8a8c8;font-weight:400}
+  #credSc div{font-size:min(6vw,30px);margin:10px 0;letter-spacing:.08em}
+  #credSc div.me{color:#ffe066;text-shadow:0 0 14px #ffb300}
+  #credSc small{display:block;font-size:13px;color:#8a7d9a;letter-spacing:.05em}
+  #credEnd{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:min(9vw,48px);letter-spacing:.3em;color:#ffe9a6;opacity:0;animation:credIn 2s forwards}
+  #credEl button{position:absolute;right:20px;bottom:20px;margin:0}
+  @keyframes credUp{from{transform:translateY(100vh)}to{transform:translateY(-100%)}}
+  @keyframes credIn{to{opacity:1}}`;
+  document.head.appendChild(st);
+}
+const mk=(tag,id,txt)=>{const e=document.createElement(tag);if(id)e.id=id;if(txt)e.textContent=txt;return e;};
+const nameEl=mk('div','nameEl'),nameIn=mk('input'),nameBtn=mk('button',null,'Войти в замок');
+nameIn.type='text';nameIn.maxLength=16;nameIn.placeholder='твоё имя';nameIn.autocomplete='off';nameIn.spellcheck=false;
+{const h=mk('h1',null,'КТО ТЫ, РЫЦАРЬ?'),p=mk('p',null,'Назови своё имя — оно попадёт в титры, если ты победишь ntolendi');
+ [h,p,nameIn,nameBtn].forEach(x=>nameEl.appendChild(x));document.body.appendChild(nameEl);}
+function askName(){nameIn.value=playerName;nameEl.style.display='flex';setTimeout(()=>nameIn.focus(),30);}
+function nameSubmit(){
+  const v=nameIn.value.replace(/\s+/g,' ').trim().slice(0,16);
+  playerName=v||'Безымянный рыцарь';try{localStorage.setItem('sq-name',playerName);}catch(e){}
+  nameEl.style.display='none';updName();
+}
+nameBtn.onclick=nameSubmit;
+['keydown','keyup'].forEach(ev=>nameIn.addEventListener(ev,e=>{e.stopPropagation();if(ev==='keydown'&&e.key==='Enter')nameSubmit();}));
+function updName(){const b=$m('bName');if(b)b.textContent='Сменить имя ('+(playerName||'—')+')';}
+$m('bName').onclick=askName;
+updName();
+if(!playerName)askName();
+
+const credEl=mk('div','credEl'),credSc=mk('div','credSc'),credBtn=mk('button',null,'Закрыть'),credEnd=mk('div','credEnd','КОНЕЦ');
+credEl.appendChild(credSc);credEl.appendChild(credBtn);document.body.appendChild(credEl);
+let credOn=false;
+function closeCredits(){credOn=false;credEl.style.display='none';credEnd.remove();credSc.style.animation='none';}
+credBtn.onclick=closeCredits;
+addEventListener('keydown',e=>{if(credOn&&(e.code==='Escape'||e.code==='Enter'||e.code==='Space')){e.stopImmediatePropagation();e.preventDefault();closeCredits();}},true);
+function showCredits(){
+  const hall=hallLoad();credSc.textContent='';
+  credSc.appendChild(mk('div',null)).style.height='8vh';
+  credSc.appendChild(mk('h1',null,'ТИТРЫ'));
+  credSc.appendChild(mk('h3',null,'ntolendi повержен'));
+  credSc.appendChild(mk('h3',null,'ИГРУ ПРОШЛИ'));
+  hall.forEach(x=>{
+    const d=mk('div',null,x.n);if(x.n===playerName)d.className='me';
+    const sm=mk('small',null,new Date(x.t).toLocaleDateString('ru-RU')+(x.w>1?' · побед: '+x.w:''));d.appendChild(sm);credSc.appendChild(d);
+  });
+  credSc.appendChild(mk('h3',null,'СПАСИБО ЗА ИГРУ'));
+  credSc.appendChild(mk('div',null)).style.height='30vh';
+  const dur=Math.max(14,10+hall.length*2.2);credSc.style.animation='credUp '+dur+'s linear forwards';
+  credEnd.style.animationDelay=dur+'s';credEl.appendChild(credEnd);credEl.style.display='block';credOn=true;
+}
+
 function startVictory(q){
   A.sfx('hit');A.music('none');
   vic.state='hit';vic.t=0;vic.line=0;vic.tw=null;vic.camA=Math.random()*6.28;vic.wait=0;
@@ -1960,7 +2033,7 @@ function victoryTick(dt){
   if(vic.state==='after'&&vic.t>2.2){vic.state='banner';vic.t=0;A.sfx('fanfare');A.music('win');vicB.style.display='flex';vicH1.style.animation='none';void vicB.offsetWidth;vicH1.style.animation='';qzEl.classList.remove('on');}
   if(vic.state==='banner'&&vic.t>3.8){
     vic.state=null;victory=true;vicB.style.display='none';qzEl.style.display='none';
-    setPaused(true);
+    hallAdd(playerName);setPaused(true);showCredits();
   }
   // частицы: летят вверх и в сторону, мерцают, истаивают
   for(let i=vic.parts.length-1;i>=0;i--){
