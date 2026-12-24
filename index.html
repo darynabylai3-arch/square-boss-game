@@ -430,6 +430,7 @@ const ATTACKS=[
 ];
 let attackAnim=ATTACKS[0],attackVis=0,attackHit=true,attackCd=0,attackFace=0,lastAttack=-1;
 function startAttack(){
+  if(grab.state||p3.choke.on)return;
   A.sfx('swing');
   let i;do{i=Math.floor(Math.random()*ATTACKS.length);}while(i===lastAttack);
   lastAttack=i;attackAnim=ATTACKS[i];attackVis=attackAnim.dur;attackHit=false;attackCd=0.45;
@@ -490,8 +491,8 @@ function partialCut(q,line,fwd){
 
 // ===== Босс получает удары: здоровье, реакция, красивая вспышка клинка =====
 const grab={state:null,t:0,n:0,clock:0,last:-99,from:new THREE.Vector3(),hold:new THREE.Vector3(),to:new THREE.Vector3()};   // захват: босс хватает того, кто бьёт вплотную 4+ раз
-const p3={on:false,state:null,t:0,clock:0,parts:[],shards:[]};   // 3-я фаза: двойник игрока
-const rv={hp:14,max:14,x:0,z:0,face:0,mvx:0,mvz:0,state:'idle',t:0,blockT:0,dashT:0,dx:0,dz:0,strikeDone:false,castDone:false,walk:0,cd:{atk:1,cast:1.5,dash:1,block:0}};
+const p3={on:false,state:null,t:0,clock:0,parts:[],shards:[],cap:null,choke:{on:false,t:0,m:0,x:0,z:0,y0:0}};   // 3-я фаза: двойник игрока
+const rv={hp:14,max:14,x:0,z:0,y:0,vy:0,jx:0,jz:0,air:false,jumpAtk:false,face:0,mvx:0,mvz:0,state:'idle',t:0,blockT:0,dashT:0,dx:0,dz:0,strikeDone:false,castDone:false,walk:0,cd:{atk:1,cast:1.5,dash:1,block:0,tk:4,jump:2}};
 let BOSS_HP=8;let bossHp=BOSS_HP,bossStagger=0,bossKick=new THREE.Vector3(),hitStop=0,slashFx=[];
 let started=false,mode='boss',godMode=false,cheatRun=false;   // cheatRun: в этом прохождении использован промокод — имя в список не пишем
 const hpBar=document.createElement('div');
@@ -1441,6 +1442,7 @@ function kd(e){
     if(e.code!=='Escape')rebind(capturing,e.code);
     capturing=null;renderBinds();return;
   }
+  if(p3.choke.on&&e.code==='KeyF'){e.preventDefault();if(!e.repeat)chokeMash();return;}   // телекинез: жми F, чтобы вырваться
   if(e.code===settings.binds.fullscreen&&!e.repeat){e.preventDefault();toggleFullscreen();return;}
   if(e.code==='Escape'){e.preventDefault();if(!started)return;if(performance.now()-lockPausedAt<200)return;setPaused(!paused);return;} // тот же Esc, что отпустил курсор, не должен сразу закрыть меню
   if(paused)return;
@@ -1616,7 +1618,7 @@ function loop(t){
   shield.visible=false;updateDummy(dt);
   if(vic.state){victoryTick(dt);renderer.render(scene,camera);requestAnimationFrame(loop);return;} // победа: речь и распад босса
   p3Shards(dt);
-  if(p3.state==='crack'||p3.state==='burst'||p3.state==='dying'||p3.state==='finale'){p3Tick(dt);renderer.render(scene,camera);requestAnimationFrame(loop);return;}
+  if(p3.state==='crack'||p3.state==='burst'||p3.state==='intro'||p3.state==='dying'||p3.state==='finale'){p3Tick(dt);renderer.render(scene,camera);requestAnimationFrame(loop);return;}
   if(quiz.state){quizTick(dt);renderer.render(scene,camera);requestAnimationFrame(loop);return;} // вступительный вопрос босса
   updateLock(dt);
   if(dead){
@@ -1760,7 +1762,7 @@ function loop(t){
   if(vy<=0&&p.y-height/2<=ground){p.y=ground+height/2;vy=0;onGround=true;}
   else onGround=false;
   if(grab.state)updateGrab(dt);
-  else grab.clock+=dt;
+  else{grab.clock+=dt;if(p3.choke.on)updateChoke(dt);}
   updateEnemy(dt);updateRival(dt);updateBodies(dt);
   sun.position.set(p.x+10,p.y+20,p.z+8);sun.target.position.set(p.x,0,p.z);
   const D=settings.camDist;
@@ -2110,6 +2112,7 @@ function rvAnimate(dt){
   const T={spineX:0.06,spineY:-0.25,headX:0,rigY:0,hipL:-0.2,hipR:0.2,kneeL:0.3,kneeR:0.3,shL:-0.5,shLz:-0.1,shR:-0.7,shRz:-0.3,elL:-0.8,elR:-1.1,swX:1.35};
   const st=rv.state,sp=Math.hypot(rv.mvx,rv.mvz);let ease=18;
   if(sp>0.5&&st==='idle'){rv.walk+=dt*sp*1.4;const a=Math.sin(rv.walk),c=Math.cos(rv.walk);T.hipL=-0.8*a;T.hipR=0.8*a;T.kneeL=1.0*Math.max(0,c);T.kneeR=1.0*Math.max(0,-c);T.spineX=0.16;}
+  if(rv.air&&rv.dashT<=0&&st!=='windup'&&st!=='strike'&&st!=='castUp'){T.hipL=-1.0;T.kneeL=1.2;T.hipR=-0.4;T.kneeR=0.9;T.spineX=0.1;T.shL=-0.9;T.shLz=-0.9;ease=25;}
   if(rv.dashT>0){T.spineX=0.65;T.hipL=-1.0;T.hipR=0.8;T.kneeL=0.9;T.kneeR=0.4;T.shR=-0.2;T.elR=-0.4;T.swX=1.0;ease=40;}
   else if(st==='windup'){T.shR=-2.6;T.elR=-0.5;T.swX=0.5;T.spineX=-0.12;T.spineY=-0.5;T.hipL=-0.5;T.hipR=0.4;ease=30;}
   else if(st==='strike'){T.shR=-0.25;T.elR=-0.15;T.swX=1.15;T.spineX=0.45;T.spineY=0.3;T.hipL=0.5;T.hipR=-0.4;ease=70;}
@@ -2117,16 +2120,22 @@ function rvAnimate(dt){
   else if(st==='block'){T.shR=-1.35;T.elR=-1.75;T.swX=0.15;T.shL=-0.9;T.elL=-1.4;T.spineX=0.12;T.kneeL=0.7;T.kneeR=0.7;ease=40;}
   else if(st==='castUp'){const k=Math.min(1,rv.t/0.5);T.shR=-2.9+(rv.t>0.5?2.6:0);T.elR=-0.3;T.swX=0.3;T.spineX=rv.t>0.5?0.5:-0.25;T.shL=-1.0;ease=35;}
   else if(st==='stagger'){T.spineX=-0.45;T.headX=0.3;T.shR=-0.3;T.elR=-0.5;T.shL=0.2;ease=40;}
+  else if(st==='taunt'){
+    if(rv.t<2.0){T.shL=-0.3;T.shLz=-1.5;T.shR=-0.3;T.shRz=1.5;T.elL=-0.15;T.elR=-0.15;T.swX=0.2;T.headX=-0.4;T.spineX=-0.2;T.spineY=0;ease=8;}   // раскинул руки: «неужели думал…»
+    else if(rv.t<2.9){T.shR=-2.8;T.shRz=0.1;T.elR=-0.4;T.swX=0.3;T.spineX=-0.3;T.spineY=0;ease=12;}
+    else {T.shR=-0.2;T.elR=-0.2;T.swX=1.1;T.spineX=0.5;T.spineY=0.2;ease=60;}
+  }
+  else if(st==='choke'){T.shL=-1.55;T.shLz=-0.15;T.elL=-0.15;T.shR=-0.55;T.elR=-0.9;T.spineX=-0.12;T.headX=-0.2;T.spineY=0;ease=14;}
   else if(st==='dead'){T.rigY=-0.5;T.kneeL=2.4;T.kneeR=2.4;T.hipL=-1.4;T.hipR=-1.4;T.spineX=0.7;T.headX=0.6;T.shR=0.3;T.elR=-0.2;T.swX=0.1;T.shL=0.2;ease=6;}
   const k=Math.min(1,dt*ease);for(const key in RJ)RJ[key]+=(T[key]-RJ[key])*k;
   rvSpine.rotation.x=RJ.spineX;rvSpine.rotation.y=RJ.spineY;rvHeadP.rotation.x=RJ.headX;rvRig.position.y=RJ.rigY;
   rvLL.hip.rotation.x=RJ.hipL;rvLR.hip.rotation.x=RJ.hipR;rvLL.knee.rotation.x=RJ.kneeL;rvLR.knee.rotation.x=RJ.kneeR;
   rvAL.sh.rotation.x=RJ.shL;rvAL.sh.rotation.z=RJ.shLz;rvAR.sh.rotation.x=RJ.shR;rvAR.sh.rotation.z=RJ.shRz;rvAL.el.rotation.x=RJ.elL;rvAR.el.rotation.x=RJ.elR;rvSword.rotation.x=RJ.swX;
-  rvRoot.position.set(rv.x,PH/2,rv.z);rvRoot.rotation.y=rv.face;
+  rvRoot.position.set(rv.x,PH/2+rv.y,rv.z);rvRoot.rotation.y=rv.face;
 }
 function rvMove(mx,mz,dt){
-  const nx=rv.x+mx*dt;if(!hit(nx,rv.z,0,PH))rv.x=nx;
-  const nz=rv.z+mz*dt;if(!hit(rv.x,nz,0,PH))rv.z=nz;
+  const nx=rv.x+mx*dt;if(!hit(nx,rv.z,rv.y,rv.y+PH))rv.x=nx;
+  const nz=rv.z+mz*dt;if(!hit(rv.x,nz,rv.y,rv.y+PH))rv.z=nz;
   const rr=Math.hypot(rv.x,rv.z),mr=R-S/2-0.3;if(rr>mr){rv.x*=mr/rr;rv.z*=mr/rr;}
   {const p=player.position;let ex=rv.x-p.x,ez=rv.z-p.z,dd=Math.hypot(ex,ez);if(dd<1.3){if(dd<0.01){ex=1;ez=0;dd=1;}rv.x=p.x+ex/dd*1.3;rv.z=p.z+ez/dd*1.3;}}   // не заходить в игрока
 }
@@ -2147,36 +2156,102 @@ function rvStrike(nx,nz,d){
   const dir=new V3(nx,0,nz),across=new V3(nz,0,-nx),c=Math.SQRT1_2;
   slicePlayer({dir,line:new V3(across.x*c,c,across.z*c).normalize(),m:{position:new V3(p.x,p.y,p.z)}});
 }
+function rvPhys(dt){
+  let g=0;for(const b of boxes)if(rv.x+S/2>b.minX&&rv.x-S/2<b.maxX&&rv.z+S/2>b.minZ&&rv.z-S/2<b.maxZ&&rv.y>=b.top-0.3)g=Math.max(g,b.top);
+  if(rv.y>g+0.02||rv.vy>0){
+    rv.vy-=28*dt;rv.y+=rv.vy*dt;rv.air=true;
+    if(rv.y<=g&&rv.vy<=0){rv.y=g;rv.vy=0;rv.air=false;rv.jx=rv.jz=0;blockFlash(new V3(rv.x,g+0.2,rv.z),8,0.6);A.sfx('dust');}
+  }else{rv.y=g;rv.vy=0;rv.air=false;}
+}
+function rvJump(nx,nz,d){
+  rv.vy=13.5;rv.air=true;rv.cd.jump=rnd(1.6,2.8);
+  let jx,jz;
+  if(attackVis>0&&d<6){const sd=Math.random()<0.5?1:-1;jx=-nz*sd*9-nx*5;jz=nx*sd*9-nz*5;}      // уходит от удара вверх и в сторону
+  else{jx=nx*13;jz=nz*13;rv.jumpAtk=d<14;}                                                 // прыжок-сближение: приземляется и сразу рубит
+  rv.jx=jx;rv.jz=jz;A.sfx('dash');
+}
 function updateRival(dt){
   if(!p3.on||p3.state!=='fight')return;
   const p=player.position;p3.clock+=dt;
   for(const k in rv.cd)rv.cd[k]=Math.max(0,rv.cd[k]-dt);
   rv.t+=dt;rv.blockT=Math.max(0,rv.blockT-dt);rv.dashT=Math.max(0,rv.dashT-dt);
+  const wasAir=rv.air;rvPhys(dt);
   const dx=p.x-rv.x,dz=p.z-rv.z,d=Math.hypot(dx,dz)||1,nx=dx/d,nz=dz/d;
-  let df=Math.atan2(dx,dz)-rv.face;df=Math.atan2(Math.sin(df),Math.cos(df));rv.face+=df*Math.min(1,dt*(rv.state==='strike'?3:12));
+  let df=Math.atan2(dx,dz)-rv.face;df=Math.atan2(Math.sin(df),Math.cos(df));rv.face+=df*Math.min(1,dt*(rv.state==='strike'?3:16));
+  if(rv.state==='choke'){rv.mvx=rv.mvz=0;rvAnimate(dt);return;}
+  const low=rv.hp<=rv.max*0.5;
+  if(wasAir&&!rv.air&&rv.jumpAtk){rv.jumpAtk=false;if(d<5&&rv.state==='idle'){rv.state='windup';rv.t=0;rv.strikeDone=false;rv.cd.atk=rnd(0.4,0.8);}}
   let mx=0,mz=0;const st=rv.state;
-  if(rv.dashT>0){mx=rv.dx;mz=rv.dz;if(Math.random()<0.5)blockFlash(new V3(rv.x,0.6,rv.z),1,0.3);}
+  if(rv.dashT>0){mx=rv.dx;mz=rv.dz;if(Math.random()<0.5)blockFlash(new V3(rv.x,rv.y+0.6,rv.z),1,0.3);}
   else if(st==='idle'){
-    if(attackVis>0&&d<5.5&&rv.cd.block<=0&&Math.random()<dt*5){rv.state='block';rv.t=0;rv.blockT=0.5;rv.cd.block=1.4;}
-    else if(attackVis>0&&d<4.2&&rv.cd.dash<=0&&Math.random()<dt*2.5){const sd=Math.random()<0.5?1:-1;rvDash(-nz*sd*0.8-nx*0.6,nx*sd*0.8-nz*0.6,0.2);rv.cd.dash=1.3;}
-    else if(d<3.8&&rv.cd.atk<=0){rv.state='windup';rv.t=0;rv.strikeDone=false;rv.cd.atk=rnd(0.7,1.3);}
-    else if(d>7&&rv.cd.cast<=0){rv.state='castUp';rv.t=0;rv.castDone=false;rv.cd.cast=rnd(1.8,3.0);}
-    else if(d>13&&rv.cd.dash<=0){rvDash(nx,nz,0.22);rv.cd.dash=1.8;}
-    else if(d>3.2){mx=nx*8.5-nz*Math.sin(p3.clock*1.7)*3;mz=nz*8.5+nx*Math.sin(p3.clock*1.7)*3;}
-    else if(d<2.0){mx=-nx*4;mz=-nz*4;}
-  }else if(st==='windup'){mx=nx*2;mz=nz*2;if(rv.t>=0.28){rv.state='strike';rv.t=0;}}
-  else if(st==='strike'){mx=nx*13;mz=nz*13;if(!rv.strikeDone){rv.strikeDone=true;A.sfx('swing');rvStrike(nx,nz,d);}if(rv.state==='strike'&&rv.t>=0.16){rv.state='recover';rv.t=0;}}
-  else if(st==='recover'){if(rv.t>=0.3){rv.state='idle';rv.t=0;}}
-  else if(st==='block'){if(rv.t>=0.5){rv.state='idle';rv.t=0;}}
-  else if(st==='castUp'){if(rv.t>=0.5&&!rv.castDone){rv.castDone=true;rvCast();}if(rv.t>=0.8){rv.state='idle';rv.t=0;}}
-  else if(st==='stagger'){mx=-nx*3;mz=-nz*3;if(rv.t>=0.34){rv.state='idle';rv.t=0;}}
+    if(d<5.5&&rv.cd.tk<=0&&!rv.air){startChoke();return;}   // «Как слабо…»
+    if(attackVis>0&&d<5.5&&rv.cd.block<=0&&!rv.air&&Math.random()<dt*5){rv.state='block';rv.t=0;rv.blockT=0.45;rv.cd.block=1.1;}
+    else if(attackVis>0&&d<5&&!rv.air&&rv.cd.jump<=0&&Math.random()<dt*3){rvJump(nx,nz,d);}
+    else if(attackVis>0&&d<4.2&&rv.cd.dash<=0&&Math.random()<dt*3){const sd=Math.random()<0.5?1:-1;rvDash(-nz*sd*0.8-nx*0.6,nx*sd*0.8-nz*0.6,0.2);rv.cd.dash=0.8;}
+    else if(d<3.8&&rv.cd.atk<=0&&!rv.air){rv.state='windup';rv.t=0;rv.strikeDone=false;rv.cd.atk=rnd(0.45,0.9);}
+    else if(d>6&&rv.cd.cast<=0&&!rv.air){rv.state='castUp';rv.t=0;rv.castDone=false;rv.cd.cast=low?rnd(0.9,1.7):rnd(1.4,2.4);}
+    else if(d>6&&!rv.air&&rv.cd.jump<=0&&Math.random()<dt*1.2){rvJump(nx,nz,d);}
+    else if(d>6&&rv.cd.dash<=0&&Math.random()<dt*1.5){const sd=Math.random()<0.5?1:-1;rvDash(nx*0.7+(-nz)*sd*0.7,nz*0.7+nx*sd*0.7,0.2);rv.cd.dash=0.9;}   // рывок по дуге
+    else if(d>3.2){const sp=13;mx=nx*sp-nz*Math.sin(p3.clock*2.3)*5;mz=nz*sp+nx*Math.sin(p3.clock*2.3)*5;}
+    else if(d<2.0){mx=-nx*5;mz=-nz*5;}
+    if(rv.air){mx=rv.jx;mz=rv.jz;}
+  }else if(st==='windup'){mx=nx*3;mz=nz*3;if(rv.t>=0.2){rv.state='strike';rv.t=0;}}
+  else if(st==='strike'){mx=nx*15;mz=nz*15;if(!rv.strikeDone){rv.strikeDone=true;A.sfx('swing');rvStrike(nx,nz,d);}if(rv.state==='strike'&&rv.t>=0.15){rv.state='recover';rv.t=0;}}
+  else if(st==='recover'){if(rv.t>=0.22){rv.state='idle';rv.t=0;}}
+  else if(st==='block'){if(rv.t>=0.45){rv.state='idle';rv.t=0;}}
+  else if(st==='castUp'){if(rv.t>=0.38&&!rv.castDone){rv.castDone=true;rvCast();}if(rv.t>=0.6){rv.state='idle';rv.t=0;}}
+  else if(st==='stagger'){if(rv.t>=0){mx=-nx*3;mz=-nz*3;}if(rv.t>=0.34){rv.state='idle';rv.t=0;}}
+  if(rv.air&&st!=='idle'){mx+=rv.jx*0.5;mz+=rv.jz*0.5;}
   rv.mvx=mx;rv.mvz=mz;
   rvMove(mx,mz,dt);
   rvAnimate(dt);
 }
+// --- телекинез: подняли в воздух, жми F, иначе раздавит ---
+const tkBox=document.createElement('div');tkBox.style.cssText='position:fixed;left:50%;bottom:20%;transform:translateX(-50%);z-index:33;text-align:center;font-family:system-ui,sans-serif;color:#fff;display:none;pointer-events:none';
+const tkTx=document.createElement('div');tkTx.style.cssText='font-size:min(9vw,56px);font-weight:800;letter-spacing:.12em;color:#ff4a5a;text-shadow:0 0 22px #ff0020,0 3px 8px #000';tkTx.textContent='ЖМИ  F !';
+const tkBar=document.createElement('div');tkBar.style.cssText='width:min(70vw,420px);height:22px;margin:10px auto 0;border:2px solid #fff;border-radius:12px;background:#220008cc;overflow:hidden';
+const tkFill=document.createElement('div');tkFill.style.cssText='height:100%;width:25%;background:linear-gradient(90deg,#ff1a3c,#ffd24a)';tkBar.appendChild(tkFill);tkBox.appendChild(tkTx);tkBox.appendChild(tkBar);document.body.appendChild(tkBox);
+const capEl=document.createElement('div');capEl.style.cssText='position:fixed;left:0;right:0;bottom:12%;text-align:center;z-index:33;font:italic 700 min(6vw,34px) system-ui,sans-serif;color:#ffd0d4;text-shadow:0 0 14px #ff1030,0 2px 6px #000;letter-spacing:.04em;display:none;pointer-events:none;padding:0 6vw';document.body.appendChild(capEl);
+const tkBeam=new THREE.Mesh(new THREE.BoxGeometry(0.16,0.16,1),new THREE.MeshBasicMaterial({color:0xff2040,transparent:true,opacity:0.75,blending:THREE.AdditiveBlending,depthWrite:false}));tkBeam.visible=false;scene.add(tkBeam);
+function say(t,hold){p3.cap={full:t,i:0,acc:0,hold:hold||2};capEl.textContent='';capEl.style.display='block';}
+function startChoke(){
+  const k=p3.choke,p=player.position;
+  rv.state='choke';rv.t=0;rv.mvx=rv.mvz=0;rv.dashT=0;
+  k.on=true;k.t=0;k.m=0.25;k.x=p.x;k.z=p.z;k.y0=p.y;
+  dashX=dashZ=0;vy=0;blockT=0;blockVis=0;attackVis=0;dashEl=99;
+  say('Как слабо...',2.2);A.sfx('roar');tkBox.style.display='block';tkFill.style.width='25%';tkBeam.visible=true;
+}
+function chokeMash(){const k=p3.choke;k.m=Math.min(1.05,k.m+0.085);A.sfx('blip');tkTx.style.transform='scale(1.12)';setTimeout(()=>{tkTx.style.transform='';},60);}
+function endChoke(){
+  const k=p3.choke;k.on=false;tkBox.style.display='none';tkBeam.visible=false;player.rotation.x=0;player.scale.set(1,1,1);
+}
+function updateChoke(dt){
+  const k=p3.choke,p=player.position;k.t+=dt;
+  dashX=dashZ=0;vy=0;onGround=false;dashReq=false;blockT=0;
+  const lift=Math.min(1,k.t/0.5);
+  p.x=k.x;p.z=k.z;p.y=k.y0+(3.7-k.y0)*lift+Math.sin(k.t*6)*0.12*lift;
+  player.rotation.x=0.28*Math.sin(k.t*9)*lift;player.rotation.y+=dt*1.6;
+  const sq=Math.max(0,(k.t-3)/3.5);player.scale.set(1+0.25*sq,1-0.45*sq,1+0.25*sq);   // всё сильнее сжимает
+  k.m=Math.max(0,k.m-0.38*dt);tkFill.style.width=Math.min(100,k.m*100)+'%';
+  tkTx.style.color=Math.floor(k.t*8)%2?'#ff4a5a':'#ffb0b8';
+  // луч от руки двойника к игроку
+  const hx=rv.x,hy=rv.y+1.5,hz=rv.z,ddx=p.x-hx,ddy=p.y-hy,ddz=p.z-hz,L=Math.hypot(ddx,ddy,ddz)||1;
+  tkBeam.position.set(hx+ddx/2,hy+ddy/2,hz+ddz/2);tkBeam.scale.set(1,1,L);tkBeam.lookAt(p.x,p.y,p.z);tkBeam.material.opacity=0.55+0.25*Math.sin(k.t*30);
+  if(Math.random()<dt*25)blockFlash(new V3(p.x+rnd(-0.6,0.6),p.y+rnd(-0.8,0.8),p.z+rnd(-0.6,0.6)),2,0.4);
+  rv.state='choke';
+  if(k.m>=1){   // вырвался
+    endChoke();vy=-4;rv.cd.tk=9;rv.state='stagger';rv.t=-0.8;   // двойник оглушён: время для контратаки
+    blockFlash(new V3(p.x,p.y,p.z),70,1.6);hitStop=0.12;A.sfx('block');A.sfx('hit');toast('Вырвался!');p3.cap=null;capEl.style.display='none';
+  }else if(k.t>=6.5){
+    endChoke();rv.cd.tk=9;rv.state='idle';rv.t=0;p3.cap=null;capEl.style.display='none';
+    if(godMode){blockFlash(new V3(p.x,p.y,p.z),40,1);vy=-2;toast('Бессмертие: вырвался');return;}
+    player.scale.set(1.5,0.2,1.5);blockFlash(new V3(p.x,p.y,p.z),90,2);A.sfx('death');
+    slicePlayer({dir:new V3(0,0,1),line:new V3(1,0,0),m:{position:new V3(p.x,p.y,p.z)}});   // раздавил
+  }
+}
 function rivalHit(q,line,fwd){
   if(rv.blockT>0){blockFlash(q.clone().setY(1.3),60,1.3);hitStop=0.08;A.sfx('block');return;}   // двойник заблокировал
-  if(rv.dashT>0)return;                                                                       // в рывке — не достать
+  if(rv.dashT>0||rv.y>1.1)return;                                                             // в рывке или высоко в прыжке — не достать
   rv.hp--;rv.state='stagger';rv.t=0;rv.strikeDone=true;
   rvMove(fwd.x*2.2*60,fwd.z*2.2*60,1/60);   // отдача на ~2 м
   A.sfx('hit');blockFlash(q,46,1.1);hitStop=0.09;updHp();
@@ -2250,6 +2325,9 @@ function p3Shatter(){
 }
 function p3Shards(dt){
   p3Parts(dt);
+  if(p3.cap){const c=p3.cap;
+    if(c.i<c.full.length){c.acc+=dt*30;while(c.acc>=1&&c.i<c.full.length){c.i++;c.acc-=1;if(c.i%2===0)A.sfx('blip');}capEl.textContent=c.full.slice(0,c.i);}
+    else{c.hold-=dt;if(c.hold<=0){capEl.style.display='none';p3.cap=null;}}}
   if(!p3.shards.length)return;
   for(let i=p3.shards.length-1;i>=0;i--){const s=p3.shards[i];s.t+=dt;if(s.t<0)continue;
     s.vy+=2600*dt;s.y+=s.vy*dt;s.x+=s.vx*dt;s.rot+=s.vr*dt;
@@ -2288,8 +2366,13 @@ function p3Tick(dt){
     rvAnimate(0);rvRoot.position.set(x,y,z);rvRoot.rotation.x=0.9*(1-k);
     if(k>=1){
       rvRoot.rotation.x=0;blockFlash(new V3(rv.x,0.4,rv.z),80,2);waveT=0.0001;hitStop=0.12;A.sfx('hit');A.sfx('dust');
-      p3.state='fight';A.music('boss3');toast('ДВОЙНИК');updHp();lockManualOff=false;
+      p3.state='intro';p3.t=0;rv.state='taunt';rv.t=0;say('Неужели ты думал, что всё так просто?',3);
     }
+  }else if(p3.state==='intro'){
+    rv.t=p3.t;rvAnimate(dt);
+    {const p=player.position,tx=rv.x-p.x,tz=rv.z-p.z;let dy=Math.atan2(-tx,-tz)-yaw;dy=Math.atan2(Math.sin(dy),Math.cos(dy));yaw+=dy*Math.min(1,dt*4);
+     const D=settings.camDist;camera.position.set(p.x+Math.sin(yaw)*Math.cos(pitch)*D,p.y+Math.sin(pitch)*D,p.z+Math.cos(yaw)*Math.cos(pitch)*D);camera.lookAt(p.x,0.9,p.z);}
+    if(p3.t>=3.6){rv.state='idle';rv.t=0;rv.cd.atk=1;rv.cd.tk=3.5;rv.cd.cast=1.2;p3.state='fight';A.music('boss3');toast('ДВОЙНИК');updHp();lockManualOff=false;}
   }else if(p3.state==='dying'){
     rvAnimate(dt);p3Burst(rv.x,0.3+Math.max(0,1-p3.t/2.4)*1.2,rv.z,Math.ceil(dt*220));
     rvRoot.scale.set(1,Math.max(0.02,1-p3.t/2.8*0.9),1);rvLight.intensity=1.3*Math.max(0,1-p3.t/2.6);
@@ -2304,6 +2387,7 @@ function finishGame(){
   if(godMode)cheatRun=true;if(!cheatRun)hallAdd(playerName);setPaused(true);showCredits();
 }
 function p3Reset(){
+  endChoke();tkBox.style.display='none';p3.cap=null;capEl.style.display='none';rv.y=0;rv.vy=0;rv.air=false;rv.cd.tk=4;rv.cd.jump=2;rv.jx=rv.jz=0;
   p3.on=false;p3.state=null;rvRoot.visible=false;rvRoot.scale.set(1,1,1);rvLight.intensity=1.3;rv.state='idle';
   if(crk)crk.style.display='none';flashEl.style.display='none';if(renderer.domElement.style)renderer.domElement.style.transform='';
   p3.shards.forEach(s=>s.e.remove());p3.shards.length=0;p3.parts.forEach(q=>scene.remove(q.m));p3.parts.length=0;
