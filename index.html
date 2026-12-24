@@ -945,14 +945,15 @@ const p2Names=[...p1Names,'ring','lance','pincer','storm','phantomFan','phantomM
 function planAttack(){
   const p2=bossPhase===2;
   // комбо из атак подряд: 1–2 в первой фазе, 2–3 во второй (быстрее и чаще)
-  const n=1+Math.floor(Math.random()*2);
-  let t=p2?0.8:0.8;
+  const st2=stage2();   // во второй стадии — прежний быстрый темп
+  const n=st2?2+Math.floor(Math.random()*2):1+Math.floor(Math.random()*2);
+  let t=st2?0.6:0.8;
   for(let i=0;i<n;i++){
     const name=pick(p2?p2Names:p1Names);
     events.push({at:atkClock+t,f:patterns[name],warn:true});
-    t+=p2?rnd(1.9,2.7):rnd(1.8,2.6);
+    t+=st2?rnd(1.2,1.8):p2?rnd(1.9,2.7):rnd(1.8,2.6);
   }
-  nextPlan=atkClock+t+(p2?rnd(0.7,1.5):rnd(0.3,1.2));
+  nextPlan=atkClock+t+(st2?rnd(0.1,0.6):p2?rnd(0.7,1.5):rnd(0.3,1.2));
 }
 
 // отрезок линии против коробки (метод «плит»)
