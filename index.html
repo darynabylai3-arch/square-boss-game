@@ -618,12 +618,19 @@ const texFace=makeTex(256,32,(u,v)=>{
   return [...mixRW(core),Math.max(core,halo)*taper(u)];
 });
 const texTrail=makeTex(256,64,(u,v)=>[...mixRW(0.3),(1-v)**2*0.4*taper(u)]);
+// белая версия (невидимые слайды в замахе): чисто белое ядро, широкое холодное свечение
+const texFaceW=makeTex(256,48,(u,v)=>{
+  const d=Math.abs(v-0.5)*2;
+  const core=Math.exp(-((d/0.1)**2)), halo=Math.exp(-((d/0.6)**2))*0.8;
+  return [255,255,255,Math.max(core,halo)*taper(u)];
+});
+const texTrailW=makeTex(256,64,(u,v)=>[235,245,255,(1-v)**2*0.55*taper(u)]);
 const mkMat=map=>new THREE.MeshBasicMaterial({map,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide,fog:false});
-function makeSlash(theta){
+function makeSlash(theta,white=false){
   const g=new THREE.Group();
   const sub=new THREE.Group();sub.rotation.z=theta;g.add(sub); // угол линии вокруг оси полёта
-  sub.add(new THREE.Mesh(new THREE.PlaneGeometry(SL_LEN,0.4),mkMat(texFace)));
-  const tr=new THREE.Mesh(new THREE.PlaneGeometry(SL_LEN,TRAIL),mkMat(texTrail));
+  sub.add(new THREE.Mesh(new THREE.PlaneGeometry(SL_LEN,white?0.9:0.4),mkMat(white?texFaceW:texFace)));
+  const tr=new THREE.Mesh(new THREE.PlaneGeometry(SL_LEN,TRAIL),mkMat(white?texTrailW:texTrail));
   tr.rotation.x=-Math.PI/2;tr.position.z=-TRAIL/2;sub.add(tr);
   return g;
 }
@@ -644,7 +651,7 @@ function throwSlash({off=0,lead=0,theta=rnd(0,Math.PI),y0=rnd(0.1,1.2),a0=rnd(-0
   const dir=new V3(Math.sin(ang),0,Math.cos(ang));
   const across=new V3(dir.z,0,-dir.x);
   const line=new V3(across.x*Math.cos(theta),Math.sin(theta),across.z*Math.cos(theta));
-  const m=makeSlash(theta);
+  const m=makeSlash(theta,invis);
   m.position.set(EN.x+dir.x*1.8+across.x*a0,y0,EN.z+dir.z*1.8+across.z*a0);
   m.rotation.y=ang;
   m.scale.setScalar(slashScale);
@@ -655,7 +662,7 @@ function throwSlash({off=0,lead=0,theta=rnd(0,Math.PI),y0=rnd(0.1,1.2),a0=rnd(-0
 // вспышка линии разреза в месте попадания (для невидимых слайдов)
 function revealSlash(sl,pos){
   const len=sl.len,mk=(w,col,op)=>{const x=new THREE.Mesh(new THREE.BoxGeometry(w,w,len),new THREE.MeshBasicMaterial({color:col,transparent:true,opacity:op,blending:THREE.AdditiveBlending,depthWrite:false}));x.position.copy(pos);x.lookAt(pos.clone().add(sl.line));scene.add(x);return x;};
-  const a=mk(0.14,0xffffff,1),b=mk(0.7,0xff2244,0.55);
+  const a=mk(0.16,0xffffff,1),b=mk(0.8,0xdfeaff,0.6);
   slashFx.push({a,b,life:0.4,max:0.4});
 }
 const patterns={
