@@ -264,7 +264,7 @@ let attackAnim=ATTACKS[0],attackVis=0,attackHit=true,attackCd=0,attackFace=0,las
 function startAttack(){
   let i;do{i=Math.floor(Math.random()*ATTACKS.length);}while(i===lastAttack);
   lastAttack=i;attackAnim=ATTACKS[i];attackVis=attackAnim.dur;attackHit=false;attackCd=0.45;
-  attackFace=lockOn&&!enemyDead?Math.atan2(EN.x-player.position.x,EN.z-player.position.z):Math.atan2(-Math.sin(yaw),-Math.cos(yaw));
+  {const lt=lockOn&&lockTarget();attackFace=lt?Math.atan2(lt.x-player.position.x,lt.z-player.position.z):Math.atan2(-Math.sin(yaw),-Math.cos(yaw));}
 }
 function toast(text){const t=$m('toast');t.textContent=text;t.style.display='block';clearTimeout(toast.h);toast.h=setTimeout(()=>t.style.display='none',2000);}
 
@@ -1269,16 +1269,23 @@ const lockMarker=new THREE.Group();
   const ring=new THREE.Mesh(new THREE.TorusGeometry(0.55,0.035,8,32),mat);ring.rotation.x=Math.PI/2;ring.renderOrder=20;lockMarker.add(ring);
   lockMarker.visible=false;scene.add(lockMarker);
 }
+// цель фиксации: босс на арене или манекен на тренировке
+function lockTarget(){
+  if(mode==='train')return dummyRoot.visible?{x:0,z:0,h:3.1,name:'манекене'}:null;
+  if(enemyDead||bossTrans>0)return null;
+  return {x:EN.x,z:EN.z,h:4.0*bossScale,name:'враге'};
+}
 function toggleLock(){
   if(lockOn){lockOn=false;toast('Фиксация снята');return;}
-  const p=player.position;
-  if(enemyDead||Math.hypot(EN.x-p.x,EN.z-p.z)>160){toast('Нет цели');return;}
-  lockOn=true;toast('Фиксация на враге');
+  const p=player.position,lt=lockTarget();
+  if(!lt||Math.hypot(lt.x-p.x,lt.z-p.z)>160){toast('Нет цели');return;}
+  lockOn=true;toast('Фиксация на '+lt.name);
 }
 function updateLock(dt){
-  if(lockOn&&enemyDead)lockOn=false;
+  const lt=lockOn?lockTarget():null;
+  if(lockOn&&!lt)lockOn=false;
   if(lockOn){
-    const tx=EN.x-player.position.x,tz=EN.z-player.position.z;
+    const tx=lt.x-player.position.x,tz=lt.z-player.position.z;
     const want=Math.atan2(-tx,-tz);                    // камера сзади игрока, смотрит на врага
     let dy=want-yaw;dy=Math.atan2(Math.sin(dy),Math.cos(dy));
     yaw+=dy*Math.min(1,dt*8);
@@ -1286,7 +1293,7 @@ function updateLock(dt){
   lockMarker.visible=lockOn;
   if(lockOn){
     const t=performance.now()/1000;
-    lockMarker.position.set(EN.x,4.0+0.12*Math.sin(t*3),EN.z);
+    lockMarker.position.set(lt.x,lt.h+0.12*Math.sin(t*3),lt.z);
     lockMarker.rotation.y=t*2;lockMarker.scale.setScalar(1+0.08*Math.sin(t*6));
   }
 }
@@ -1405,7 +1412,7 @@ function loop(t){
   const blockFacing=blockVis>0&&!dashing&&!attacking&&blockAnim.faceYaw!==undefined;
   const lockFacing=lockOn&&!attacking&&!dashing&&!blockFacing;
   if(attacking||dashing||moving||blockFacing||lockFacing){
-    let dY=(attacking?attackFace:blockFacing?blockAnim.faceYaw:dashing?dashFace:lockFacing?Math.atan2(EN.x-p.x,EN.z-p.z):Math.atan2(dx,dz))-player.rotation.y;dY=Math.atan2(Math.sin(dY),Math.cos(dY));
+    let dY=(attacking?attackFace:blockFacing?blockAnim.faceYaw:dashing?dashFace:lockFacing?Math.atan2(lockTarget().x-p.x,lockTarget().z-p.z):Math.atan2(dx,dz))-player.rotation.y;dY=Math.atan2(Math.sin(dY),Math.cos(dY));
     player.rotation.y+=dY*Math.min(1,dt*(attacking||dashing||blockFacing||lockFacing?30:15));
   }
   if(onGround&&!prevGround)landT=0.2;prevGround=onGround;
