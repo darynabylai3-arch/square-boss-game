@@ -3006,8 +3006,8 @@ function weaponStrikeFx(){
 }
 {let sv=null;try{sv=localStorage.getItem('sq-weapon');}catch(e){}setWeapon(WEAPONS[sv]?sv:'katana');}
 
-// ===== Особая атака (R): у каждого оружия своя, неуязвимость на время исполнения, перезарядка 5 с =====
-const SPEC_CD=5;
+// ===== Особая атака (R): у каждого оружия своя, неуязвимость на время исполнения, перезарядка 12 с =====
+const SPEC_CD=12;
 const spec={on:false,t:0,cd:0,id:'',dur:0,evs:[],upd:null,tgt:null,ei:0};
 const specObjs=[];
 function ghostCol(){const c=settings.ghostColor;return c==='rainbow'?new THREE.Color().setHSL((performance.now()/500)%1,0.9,0.6):new THREE.Color(c||'#66ccff');}
@@ -3086,7 +3086,7 @@ const SPEC_DEF={
         for(let i=0;i<60;i++){const a=Math.random()*6.283,s=rnd(3,11);wfxP(new V3(g.x,0.2,g.z),new V3(Math.cos(a)*s,rnd(2,9),Math.sin(a)*s),pick([0xc8b8a0,0x8a7a66,0xffb060,0xffffff]),rnd(0.12,0.28),0.9,{g:-16,nb:Math.random()<0.5});}
         const q=new V3(g.x,1.5,g.z);specSlashFx(q,new V3(f.z,0,-f.x),0xffb060);
         specHurt(3,9,new V3(f.z,0,-f.x),f);}]],
-    upd:(t)=>{const tg=spec.tgt;specGo(t,0.22,0.98,tg?tg.r+1.6:0,35,35);}},
+    upd:(t)=>{const tg=spec.tgt;specGo(t,0.22,0.98,tg?tg.r+1.6:0,24.5,24.5);}},
   rapier:{name:'Туше: серия уколов',dur:1.7,theta:Math.PI/2-0.3,show:[0.05,1.55],
     keys:()=>{const wind={shR:-0.7,shRz:-0.3,elR:-1.5,swX:0,swZ:0,spineY:0.55,shL:0.3,shLz:0.7,elL:-0.6,hipL:-0.2,hipR:0.3,kneeL:0.2};
       const st={shR:-1.55,shRz:-0.1,elR:-0.05,swX:0,swZ:0,spineY:-0.15,spineX:0.28,shL:0.5,shLz:0.8,elL:-0.3,hipL:-0.9,hipR:0.5,kneeL:0.9,kneeR:0.2,rigY:-0.12};
@@ -3150,7 +3150,8 @@ function startSpecial(){
   if(mode==='hub'&&hubS.stage!=='tut'&&hubS.stage!=='free')return;
   if(attackVis>0||blockVis>0)return;
   const D=SPEC_DEF[curWid];if(!D)return;
-  const tg=specTarget();spec.tgt=tg;spec.id=curWid;spec.on=true;spec.t=0;spec.ei=0;spec.dur=D.dur;spec.to=null;spec.from=null;spec.upd=D.upd||null;spec.evs=D.evs(tg).sort((a,b)=>a[0]-b[0]);
+  const tg=specTarget();spec.tgt=tg;spec.id=curWid;spec.on=true;spec.t=0;spec.ei=0;spec.dur=D.dur;spec.to=null;spec.from=null;spec.upd=D.upd||null;for(const k in spec)if(/^g\d/.test(k))delete spec[k];   // стартовые точки прошлой атаки не должны переживать её (иначе телепорт «в прошлое»)
+  spec.evs=D.evs(tg).sort((a,b)=>a[0]-b[0]);
   const lt=lockOn&&lockTarget();
   attackFace=Math.atan2(-Math.sin(yaw),-Math.cos(yaw));   // всегда прямо перед собой (по камере), не на босса
   spec.f0=attackFace;
@@ -3369,7 +3370,7 @@ const TUT=[
  {t:()=>'Прыгни: <b>'+KN(settings.binds.jump)+'</b>',ok:()=>hubS.jumped,say:'Прыжок — это ответ на низкие разрезы.'},
  {t:()=>'Сделай рывок: <b>'+KN(settings.binds.dash)+'</b>',ok:()=>hubS.dashed,say:'Рывок — твоя главная защита. Зарядов два, они восстанавливаются.'},
  {t:()=>'Ударь манекен в центре катаной: <b>'+KN(settings.binds.attack)+'</b> ('+Math.min(3,trainHits)+'/3)',ok:()=>trainHits>=3,say:'Чисто! Держи дистанцию — удар работает только вплотную.'},
- {t:()=>'Особая атака: <b>'+KN(settings.binds.special)+'</b> — встань неподалёку от манекена (перезарядка 5 с)',ok:()=>hubS.specUsed,say:'Особая атака у каждого оружия своя, и пока она идёт — тебя не достать. Но перезарядка пять секунд.'},
+ {t:()=>'Особая атака: <b>'+KN(settings.binds.special)+'</b> — встань неподалёку от манекена (перезарядка 12 с)',ok:()=>hubS.specUsed,say:'Особая атака у каждого оружия своя, и пока она идёт — тебя не достать. Но перезарядка двенадцать секунд.'},
  {t:()=>'Выхвати катану для блока: <b>'+KN(settings.binds.block)+'</b>',ok:()=>blockVis>0||blockT>0,say:'Блок отбивает разрезы, если нажать вовремя. Вместе с рывком — твоя защита.'}
 ];
 function hubTutStart(){
