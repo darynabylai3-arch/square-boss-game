@@ -76,7 +76,7 @@ const EN_D={
 '💡 Подсказка: тг ник самого красивого и доброго человека':'💡 Hint: the Telegram nickname of the most beautiful and kindest person','Назад':'Back','НАСТРОЙКИ':'SETTINGS','Игра':'Game','Графика':'Graphics','Управление':'Controls','По умолчанию':'Defaults','Тебя разрубило!':'You were sliced in half!','введи промокод':'enter promo code',
 'Язык / Language':'Language','Auto':'Auto',
 // управление
-'Вперёд':'Forward','Идти назад':'Backward','Каре':'Bob','Пучок':'Bun','Косая чёлка':'Side fringe','Аниме шипы':'Anime spikes','Два хвостика':'Twin tails','Афро':'Afro','Борода':'Beard','Маска':'Mask','Наушники':'Headphones','Наглазник':'Eye patch','Обычные':'Normal','Острые':'Sharp','Большие':'Big','Спокойный':'Calm','Улыбка':'Smile','Суровый':'Stern','Шрам':'Scar','Веснушки':'Freckles','Раскраска':'War paint','Форма глаз':'Eye shape','Рот':'Mouth','Метка на лице':'Face mark','Влево':'Left','Вправо':'Right','Прыжок':'Jump','Рывок':'Dash','Блок (выхват катаны)':'Block (draw katana)','Удар катаной':'Katana strike','Особая атака':'Special attack','Взаимодействие':'Interact','Фиксация на враге':'Lock on to enemy','Присед':'Crouch',
+'Вперёд':'Forward','Идти назад':'Backward','Убито':'Kills','Время':'Time','Рекорд':'Best','БЕСКОНЕЧНАЯ ОРДА':'ENDLESS HORDE','Каре':'Bob','Пучок':'Bun','Косая чёлка':'Side fringe','Аниме шипы':'Anime spikes','Два хвостика':'Twin tails','Афро':'Afro','Борода':'Beard','Маска':'Mask','Наушники':'Headphones','Наглазник':'Eye patch','Обычные':'Normal','Острые':'Sharp','Большие':'Big','Спокойный':'Calm','Улыбка':'Smile','Суровый':'Stern','Шрам':'Scar','Веснушки':'Freckles','Раскраска':'War paint','Форма глаз':'Eye shape','Рот':'Mouth','Метка на лице':'Face mark','Влево':'Left','Вправо':'Right','Прыжок':'Jump','Рывок':'Dash','Блок (выхват катаны)':'Block (draw katana)','Удар катаной':'Katana strike','Особая атака':'Special attack','Взаимодействие':'Interact','Фиксация на враге':'Lock on to enemy','Присед':'Crouch',
 'Пробел':'Space','Ctrl (прав.)':'Ctrl (right)','Shift (прав.)':'Shift (right)','Alt (прав.)':'Alt (right)','Мышь 1 (ЛКМ)':'Mouse 1 (LMB)','Мышь 3 (колесо)':'Mouse 3 (wheel)','Мышь 2 (ПКМ)':'Mouse 2 (RMB)','Мышь 4 (назад)':'Mouse 4 (back)','Мышь 5 (вперёд)':'Mouse 5 (forward)','Колесо ↑':'Wheel ↑','Колесо ↓':'Wheel ↓','ЛКМ':'LMB','ПКМ':'RMB','радуга':'rainbow',
 'нажми клавишу или кнопку мыши…':'press a key or a mouse button…','Клик по строке → нажми клавишу, кнопку мыши или крутани колесо (Esc — отмена). Стрелки и C тоже работают как запасные.':'Click a row, then press a key, a mouse button or turn the wheel (Esc cancels). Arrow keys and C also work as backups.',
 'Угол обзора (FOV)':'Field of view (FOV)','Чувствительность мыши':'Mouse sensitivity','Инвертировать вертикаль':'Invert vertical look','Камера всегда держит босса':'Camera always keeps the boss in view','Дистанция камеры':'Camera distance','Громкость музыки':'Music volume','Громкость звуков':'Sound volume','Показывать подсказки':'Show hints','Показывать FPS':'Show FPS','Цвет следа от рывка':'Dash trail color','Тени':'Shadows','Качество картинки':'Image quality','Дальность тумана':'Fog distance',
@@ -123,6 +123,7 @@ const EN_R=[
  [/^ОБУЧЕНИЕ (\d+)\/(\d+)$/,(a,b)=>'TUTORIAL '+a+'/'+b],
  [/^Фиксация на (.+)$/,x=>'Locked on '+tr(x)],
  [/^(.+)… Хорошее имя\. Запомню\.$/,n=>n+'… A good name. I will remember it.'],
+ [/^Орда не кончается\. Убито: (\d+), рекорд: (\d+)\.$/,(a,b)=>'The horde never ends. Kills: '+a+', best: '+b+'.'],
  [/^Я открываю портал\. По ту сторону — ntolendi\. Если падёшь, я верну тебя сюда\. Иди, (.+)\.$/,n=>'I am opening the portal. On the other side waits ntolendi. If you fall, I will bring you back here. Go, '+n+'.'],
  [/^Тренировка уклонения остановлена · уклонился: (\d+)$/,n=>'Dodge training stopped · dodged: '+n],
  [/^Попал! Тренировка остановлена · уклонился: (\d+)( \(рекорд!\))?$/,(n,r)=>'Hit! Training stopped · dodged: '+n+(r?' (new best!)':'')],
@@ -885,6 +886,7 @@ function doAttackHit(){
    }}
   if(p3.on&&p3.state==='fight'&&rv.hp>0){const rx=rv.x-p.x,rz=rv.z-p.z,d=Math.hypot(rx,rz);if(d<5.2*curW.reach&&(d<2.2||(rx*fwd.x+rz*fwd.z)/d>0.4))rivalHit(new V3(rv.x,1.4,rv.z),line,fwd,hitDamage(new V3(rv.x,1.4,rv.z)));}
   if(isTr()&&dummyRoot.visible){const rx=-p.x,rz=-p.z,d=Math.hypot(rx,rz);if(d<4.2&&(d<2||(rx*fwd.x+rz*fwd.z)/d>0.4))dummyHit(new V3(0,1.6,0),fwd,line);}
+  if(mode==='horde')hordeKillIn(4.4*curW.reach,line,fwd,true);
   
   // коробки: луч клинка (грудь, чуть выше, чуть ниже) — где он коснулся, там и режем
   let best=null;
@@ -1412,7 +1414,7 @@ function sliceEnemy(sl){
 }
 function reviveEnemy(){
   if(typeof resetVictory==='function')resetVictory();
-  if(isTr()){setBossPhase(1);bossTrans=0;enemyModel.visible=false;enemyDead=true;enemyRespawnT=1e9;enemyBox.top=0.001;events.length=0;slashes.forEach(x=>scene.remove(x.m));slashes.length=0;leapRing.visible=false;updHp();return;}
+  if(isTr()||mode==='horde'){setBossPhase(1);bossTrans=0;enemyModel.visible=false;enemyDead=true;enemyRespawnT=1e9;enemyBox.top=0.001;events.length=0;slashes.forEach(x=>scene.remove(x.m));slashes.length=0;leapRing.visible=false;updHp();return;}
   setBossPhase(1);bossTrans=0;EN.x=0;EN.z=0;brain.y=0;brain.leap=null;brain.back=null;brain.recover=0;brain.leapCd=5;brain.backCd=2;leapRing.visible=false;bossHp=BOSS_HP;bossStagger=0;updHp();enemyModel.visible=true;enemyDead=false;enemyBox.top=2;events.length=0;nextPlan=atkClock+2;}
 
 // ===== «Мозг» босса: оценивает ситуацию, выбирает действие, подстраивается под игрока =====
@@ -1791,7 +1793,7 @@ function respawn(){
   dead=false;player.visible=true;
   document.getElementById('msg').style.display='none';
   for(let i=bodies.length-1;i>=0;i--)if(bodies[i].isPlayer){scene.remove(bodies[i].mesh);bodies.splice(i,1);}
-  {const sp=mode==='hub'?new V3(0,0,-24):mode==='train'?new V3(0,0,-14):START;player.position.set(sp.x,PH/2,sp.z);}
+  {const sp=mode==='hub'?new V3(0,0,-24):mode==='train'?new V3(0,0,-14):mode==='horde'?new V3(0,0,0):START;player.position.set(sp.x,PH/2,sp.z);}
   vy=0;dashX=dashZ=0;dashCharges=DASH_MAX;dashRecharge=0;onGround=true;
   slashes.forEach(sl=>scene.remove(sl.m));slashes.length=0;
   events.length=0;nextPlan=atkClock+2;pvel.set(0,0,0);lastP=null;
@@ -2109,8 +2111,8 @@ function resetWorld(){
   for(const b of bodies)scene.remove(b.mesh);bodies.length=0;
   for(const b of [...boxes])if(b.breakable){scene.remove(b.mesh);boxes.splice(boxes.indexOf(b),1);}
   if(mode!=='hub')for(const c of crateDefs){block(c.x,c.z,c.w,c.d,c.h,c.color);boxes[boxes.length-1].breakable=true;}
-  reviveEnemy();if(mode!=='hub')toast(mode==='train'?'Тренировка':'Заново!');
-  dummyRoot.visible=isTr();trainHits=0;updTrain();hubWorld();
+  reviveEnemy();if(mode!=='hub'&&mode!=='horde')toast(mode==='train'?'Тренировка':'Заново!');
+  dummyRoot.visible=isTr();trainHits=0;updTrain();hubWorld();hordeReset();
   if(mode==='boss'){lockOn=false;lockManualOff=false;qzEl.style.display='none';qzEl.classList.remove('show','on','bad','good');startEpic();}   // вопросов нет: эпичный выход босса и бой с первой фазы
   else{quiz.state=null;qzEl.style.display='none';qzEl.classList.remove('show','on','bad','good');}
 }
@@ -2302,6 +2304,7 @@ function loop(t){
   if(gfx.shake>0){gfx.shake=Math.max(0,gfx.shake-dt);const m=gfx.shake*0.9;camera.position.x+=rnd(-m,m);camera.position.y+=rnd(-m,m)*0.7;camera.position.z+=rnd(-m,m);}
   camera.lookAt(p.x,0.9,p.z);
   if(mode==='hub')hubTick(dt);
+  if(mode==='horde')hordeTick(dt);
   renderer.render(scene,camera);
   requestAnimationFrame(loop);
 }
@@ -3470,9 +3473,11 @@ function specTarget(){
   if(!isTr()&&!enemyDead&&bossTrans<=0&&bossHp>0&&!quiz.state&&!vic.state&&!p3.on&&mode==='boss')return {x:EN.x,z:EN.z,k:'boss',r:2.4*bossScale};
   if(p3.on&&p3.state==='fight'&&rv.hp>0)return {x:rv.x,z:rv.z,k:'rival',r:2.4};
   if(isTr()&&dummyRoot.visible)return {x:0,z:0,k:'dummy',r:2.2};
+  if(mode==='horde'){let b=null,bd=30;for(const m of horde.mobs){const d=Math.hypot(m.x-p.x,m.z-p.z);if(d<bd){bd=d;b=m;}}if(b)return {x:b.x,z:b.z,k:'mob',r:1.2};}
   return null;
 }
 function specHurt(n,rad,line,fwd){
+  if(mode==='horde')return hordeKillIn(rad,line,fwd,false)>0;
   const p=player.position,t=specTarget();if(!t)return false;
   const d=Math.hypot(t.x-p.x,t.z-p.z);if(d>rad+t.r*0.5)return false;
   if(t.k==='boss'){const q=new V3(EN.x,1.5,EN.z);const stop_=()=>enemyDead||bossTrans>0||grab.state||bossHp<=0||quiz.state||vic.state;
@@ -3916,7 +3921,8 @@ function hubTutDone(){
 function hubReturn(){   // проиграл боссу — возвращаемся в хаб
   mode='hub';resetWorld();hubS.stage='free';hubS.freeze=false;portalSet(true);hubRun=false;
   hubObjSet('Войди в портал, когда будешь готов','ХАБ');
-  hubSub_('<b>Мастер:</b> Не повезло. Отдышись, потренируйся — и снова в портал.',6);
+  if(horde.lastKills!==null){hubSub_('<b>Мастер:</b> Орда не кончается. Убито: '+horde.lastKills+', рекорд: '+horde.best+'.',6);horde.lastKills=null;}
+  else hubSub_('<b>Мастер:</b> Не повезло. Отдышись, потренируйся — и снова в портал.',6);
 }
 function hubWorld(){   // видимость хаба; вызывается из resetWorld
   const on=mode==='hub';
@@ -3928,6 +3934,212 @@ function hubWorld(){   // видимость хаба; вызывается из
 function hubEnterPortal(){
   hubS.stage='fade';hubFade.style.opacity=1;A.sfx('roar');hubObj.style.display='none';
   setTimeout(()=>{hubFade.style.opacity=0;hubRun=true;mode='boss';started=true;resetWorld();setPaused(false);hubRun=true;updTrain();},700);
+}
+
+// ===== Режим «Бесконечная орда»: второй портал в хабе, бесконечные мобы, 10 здоровья, всё рубится надвое одним ударом =====
+const horde={mobs:[],hp:10,max:10,calm:0,regenT:0,inv:0,kills:0,t:0,spawnT:1,pd:99,best:0,over:false,lastKills:null,flash:0};
+try{horde.best=+localStorage.getItem('sq-horde')||0;}catch(e){}
+const MOBT={
+  skel:{spd:5.4,rng:1.7,wind:0.42,cd:1.0,sc:1,skin:0xe8e2cc,cloth:0xd8d0b8,pants:0xcfc7ad,eye:0xff3030,arm:0,w:5,t0:0},
+  zomb:{spd:3.1,rng:1.7,wind:0.6,cd:1.3,sc:1.04,skin:0x5f8f4a,cloth:0x4b5d78,pants:0x3a3a52,eye:0xffee55,arm:-1.45,w:4,t0:0},
+  ghost:{spd:6.4,rng:1.6,wind:0.35,cd:1.1,sc:1,skin:0x9fd8ff,cloth:0x8cc8f0,pants:0x8cc8f0,eye:0xffffff,arm:-0.6,w:3,t0:25,hover:0.55},
+  imp:{spd:8.2,rng:1.4,wind:0.28,cd:0.85,sc:0.72,skin:0xc93a2a,cloth:0x8a1e1e,pants:0x6a1414,eye:0xffcc22,arm:0,w:3,t0:50},
+  brute:{spd:3.6,rng:2.5,wind:0.75,cd:1.6,sc:1.55,skin:0x7a6a86,cloth:0x4a3a58,pants:0x33283f,eye:0xff4488,arm:0,w:2,t0:80}
+};
+function mobMake(type){
+  const D=MOBT[type],g=new THREE.Group(),parts=[];
+  const bx=(par,w,h,d,col,x,y,z,rx=0,rz=0)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),new THREE.MeshStandardMaterial({color:col,roughness:0.9,transparent:type==='ghost',opacity:type==='ghost'?0.72:1,emissive:type==='ghost'?0x3a6a88:0x000000}));
+    m.position.set(x,y,z);m.rotation.x=rx;m.rotation.z=rz;m.castShadow=true;par.add(m);parts.push({mesh:m,half:new V3(w/2,h/2,d/2),color:col});return m;};
+  const glow=(par,w,h,d,col,x,y,z)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),new THREE.MeshBasicMaterial({color:col}));m.position.set(x,y,z);par.add(m);return m;};
+  const piv=(x,y)=>{const p=new THREE.Group();p.position.set(x,y,0);g.add(p);return p;};
+  const legL=piv(-0.14,0.85),legR=piv(0.14,0.85),armL=piv(-0.33,1.42),armR=piv(0.33,1.42);
+  if(type==='ghost'){bx(g,0.42,0.5,0.28,D.skin,0,0.62,0);bx(g,0.3,0.3,0.22,D.skin,0,0.3,0);bx(g,0.18,0.22,0.16,D.skin,0,0.08,0);}
+  else{bx(legL,0.17,0.85,0.17,D.pants,0,-0.425,0);bx(legR,0.17,0.85,0.17,D.pants,0,-0.425,0);
+       bx(legL,0.2,0.1,0.26,0x222222,0,-0.82,0.04);bx(legR,0.2,0.1,0.26,0x222222,0,-0.82,0.04);}
+  bx(g,0.46,0.62,0.24,D.cloth,0,1.15,0);
+  const head=bx(g,0.32,0.32,0.32,D.skin,0,1.68,0);
+  glow(g,0.07,0.06,0.02,D.eye,-0.08,1.7,0.165);glow(g,0.07,0.06,0.02,D.eye,0.08,1.7,0.165);
+  bx(armL,0.13,0.62,0.13,D.skin,0,-0.3,0);bx(armR,0.13,0.62,0.13,D.skin,0,-0.3,0);
+  if(type==='skel'){for(let i=0;i<3;i++)bx(g,0.4,0.05,0.02,0x2a2a2a,0,1.28-i*0.14,0.125);bx(g,0.22,0.06,0.02,0x222222,0,1.58,0.166);bx(armR,0.07,0.75,0.1,0x9a9aa8,0,-0.72,0.1);bx(armR,0.22,0.05,0.12,0x6a4a2a,0,-0.4,0.1);}
+  if(type==='zomb'){bx(g,0.2,0.2,0.02,0x3a1f1f,-0.1,1.2,0.125);bx(g,0.16,0.3,0.14,0x6d3a2a,0.0,1.84,-0.02);}
+  if(type==='imp'){bx(head,0.07,0.2,0.07,0x2a0a0a,-0.1,0.24,0,0,0.3);bx(head,0.07,0.2,0.07,0x2a0a0a,0.1,0.24,0,0,-0.3);bx(g,0.06,0.06,0.5,0xc93a2a,0,0.75,-0.3);}
+  if(type==='brute'){bx(g,0.78,0.16,0.4,0x2a2230,0,1.5,0);bx(armR,0.2,0.2,0.9,0x4a3a2a,0,-0.7,0.15);bx(armR,0.34,0.34,0.34,0x4a3a2a,0,-1.2,0.15);}
+  if(type==='ghost'){bx(armL,0.1,0.5,0.1,D.skin,0,-0.55,0);}
+  g.scale.setScalar(D.sc);
+  return {g,parts,legL,legR,armL,armR,head};
+}
+function mobSpawn(type,x,z){
+  const o=mobMake(type);o.g.position.set(x,-2.4,z);scene.add(o.g);
+  const m=Object.assign(o,{type,D:MOBT[type],x,z,face:0,st:'rise',t:0,cd:rnd(0.2,0.8),ph:rnd(0,6),hit:false});
+  m.face=Math.atan2(player.position.x-x,player.position.z-z);m.g.rotation.y=m.face;
+  horde.mobs.push(m);blockFlash(new V3(x,0.4,z),22,0.9);
+  return m;
+}
+function mobSlice(m,line,fwd){
+  const i=horde.mobs.indexOf(m);if(i<0)return;horde.mobs.splice(i,1);
+  m.g.updateMatrixWorld(true);
+  const items=m.parts.map(pt=>{const polys=boxPolys(new V3(0,0,0),pt.half);polys.forEach(pl=>pl.pts.forEach(v=>v.applyMatrix4(pt.mesh.matrixWorld)));return {polys,color:pt.color};});
+  const q=new V3(m.x,m.g.position.y+1.15*m.D.sc,m.z);
+  spawnSlicedMulti(items,{dir:fwd.clone(),line:line.clone(),m:{position:q}},{life:3.5,base:new V3()});
+  scene.remove(m.g);horde.kills++;blockFlash(q,18,0.6);A.sfx('chop');
+  if(horde.kills>horde.best){horde.best=horde.kills;try{localStorage.setItem('sq-horde',String(horde.best));}catch(e){}}
+}
+function hordeHurt(m){
+  if(horde.over||dead||vic.state)return;
+  if(dashEl<dashAnim.dur)return;                                       // рывок: неуязвимость
+  const p=player.position;
+  if(blockT>0){blockFlash(new V3(p.x,p.y+0.2,p.z).addScaledVector(new V3(m.x-p.x,0,m.z-p.z).normalize(),0.9),50,1.1);hitStop=0.06;A.sfx('block');m.cd=1.4;return;}   // блок отбивает
+  if(horde.inv>0)return;
+  if(godMode){blockFlash(new V3(p.x,p.y,p.z),20,0.7);return;}
+  horde.hp--;horde.inv=0.45;horde.calm=0;horde.regenT=0;horde.flash=0.5;A.sfx('hit');hitStop=0.05;gfx.shake=Math.max(gfx.shake,0.16);
+  blockFlash(new V3(p.x,p.y+0.2,p.z),24,0.8);
+  if(horde.hp<=0){
+    horde.over=true;horde.lastKills=horde.kills;
+    const dx=p.x-m.x,dz=p.z-m.z,l=Math.hypot(dx,dz)||1,dir=new V3(dx/l,0,dz/l),ac=new V3(dir.z,0,-dir.x);
+    slicePlayer({dir,line:ac.clone().addScaledVector(new V3(0,1,0),0.7).normalize(),m:{position:new V3(p.x,p.y,p.z)}});
+  }
+}
+function hordeKillIn(rad,line,fwd,cone){
+  const p=player.position;let n=0;
+  for(const m of [...horde.mobs]){
+    if(m.st==='rise'&&m.t<0.3)continue;
+    const rx=m.x-p.x,rz=m.z-p.z,d=Math.hypot(rx,rz);
+    if(d>rad+m.D.sc*0.4)continue;
+    if(cone&&!(d<2.2||(rx*fwd.x+rz*fwd.z)/d>0.4))continue;
+    mobSlice(m,line,fwd);n++;
+  }
+  if(n>1)hitStop=Math.max(hitStop,0.05);
+  return n;
+}
+function hordeReset(){
+  for(const m of horde.mobs)scene.remove(m.g);horde.mobs.length=0;
+  Object.assign(horde,{hp:horde.max,calm:0,regenT:0,inv:0,kills:0,t:0,spawnT:1.2,pd:99,over:false,flash:0});
+  if(mode==='horde'){A.music('boss2');hordeHud.style.display='block';hordeUpd();}
+  else hordeHud.style.display='none';
+  hordeVig.style.opacity=0;
+}
+function hordeSpawnWave(){
+  const p=player.position,t=horde.t;
+  const pool=Object.keys(MOBT).filter(k=>t>=MOBT[k].t0);
+  let tot=0;for(const k of pool)tot+=MOBT[k].w;let r=Math.random()*tot,type=pool[0];
+  for(const k of pool){r-=MOBT[k].w;if(r<=0){type=k;break;}}
+  for(let tr=0;tr<10;tr++){
+    const a=Math.random()*Math.PI*2,d=rnd(16,25),x=p.x+Math.sin(a)*d,z=p.z+Math.cos(a)*d;
+    if(Math.hypot(x,z)<R-3){mobSpawn(type,x,z);return;}
+  }
+  const a=Math.atan2(p.x,p.z)+Math.PI,d=rnd(8,14);mobSpawn(type,Math.sin(a)*d,Math.cos(a)*d);   // игрок у края — выпускаем с другой стороны арены
+}
+function hordeTick(dt){
+  if(horde.over){return;}
+  const p=player.position;
+  horde.t+=dt;horde.inv=Math.max(0,horde.inv-dt);horde.flash=Math.max(0,horde.flash-dt);
+  // здоровье: 5 секунд без ударов и рывков — потом по 1 за 0.7 с
+  if(dashEl<horde.pd)horde.calm=0;horde.pd=dashEl;
+  horde.calm+=dt;
+  if(horde.hp<horde.max&&horde.calm>=5){horde.regenT+=dt;if(horde.regenT>=0.7){horde.regenT=0;horde.hp++;A.sfx('blip');blockFlash(new V3(p.x,p.y+0.4,p.z),10,0.5);}}
+  // появление мобов: чем дольше бой, тем чаще и больше
+  horde.spawnT-=dt;
+  const cap=Math.min(34,7+Math.floor(horde.t/5)),iv=Math.max(0.4,2.0-horde.t*0.011);
+  if(horde.spawnT<=0&&horde.mobs.length<cap){
+    const n=horde.t>45&&Math.random()<0.45?(horde.t>110&&Math.random()<0.4?3:2):1;
+    for(let i=0;i<n&&horde.mobs.length<cap;i++)hordeSpawnWave();
+    horde.spawnT=iv*rnd(0.75,1.2);
+  }
+  // мобы
+  const t=performance.now()/1000;
+  for(const m of horde.mobs){
+    const D=m.D;m.t+=dt;
+    const dx=p.x-m.x,dz=p.z-m.z,d=Math.hypot(dx,dz)||1;
+    let df=Math.atan2(dx,dz)-m.face;df=Math.atan2(Math.sin(df),Math.cos(df));m.face+=df*Math.min(1,dt*(m.st==='walk'?9:m.st==='rise'?0:4));
+    m.g.rotation.y=m.face;
+    let stride=0,armA=D.arm,armB=D.arm;
+    if(m.st==='rise'){const k=Math.min(1,m.t/0.7);m.g.position.y=-2.4*(1-k*k);if(m.t>=0.7){m.st='walk';m.t=0;m.g.position.y=0;}}
+    else if(m.st==='walk'){
+      m.cd-=dt;
+      if(d>D.rng*0.9){const sp=D.spd*(m.cd>0&&d<D.rng+1?0.4:1);m.x+=dx/d*sp*dt;m.z+=dz/d*sp*dt;stride=sp;}
+      else if(m.cd<=0){m.st='wind';m.t=0;m.hit=false;}
+    }
+    else if(m.st==='wind'){const k=Math.min(1,m.t/D.wind);armA=D.arm+(-2.5-D.arm)*k;armB=armA;m.g.position.x=0;if(m.t>=D.wind){m.st='strike';m.t=0;}}
+    else if(m.st==='strike'){const k=Math.min(1,m.t/0.22);armA=-2.5+3.0*k;armB=armA;
+      if(!m.hit){m.hit=true;if(d<D.rng+0.8)hordeHurt(m);}
+      if(m.t>=0.3){m.st='walk';m.t=0;m.cd=D.cd;}}
+    // ходьба и покачивание
+    m.ph+=dt*(2+stride*1.5);const sw=Math.sin(m.ph);
+    m.legL.rotation.x=sw*0.7*Math.min(1,stride/3);m.legR.rotation.x=-sw*0.7*Math.min(1,stride/3);
+    if(D.arm===0&&m.st==='walk'){m.armL.rotation.x=-sw*0.6*Math.min(1,stride/3);m.armR.rotation.x=sw*0.6*Math.min(1,stride/3);}
+    else{m.armL.rotation.x=armA;m.armR.rotation.x=armB;}
+    m.head.rotation.z=m.type==='zomb'?0.15+0.05*Math.sin(t*2+m.ph):0;
+    if(D.hover!==undefined&&m.st!=='rise')m.g.position.y=D.hover+0.12*Math.sin(t*3+m.ph);
+    else if(m.type==='imp'&&m.st==='walk'&&stride>0)m.g.position.y=Math.abs(Math.sin(m.ph*1.2))*0.35;
+  }
+  // расталкиваем друг друга, колонны и стену
+  const ms=horde.mobs;
+  for(let i=0;i<ms.length;i++){
+    const a=ms[i],ra=0.45*a.D.sc;
+    for(let j=i+1;j<ms.length;j++){const b=ms[j],rb=ra+0.45*b.D.sc;const ex=b.x-a.x,ez=b.z-a.z,e=Math.hypot(ex,ez);
+      if(e<rb&&e>0.001){const push=(rb-e)/2;a.x-=ex/e*push;a.z-=ez/e*push;b.x+=ex/e*push;b.z+=ez/e*push;}}
+    for(const bx of boxes){
+      if(bx.breakable||bx===enemyBox||bx.top<1||bx.maxX-bx.minX>20||bx.maxZ-bx.minZ>20)continue;
+      const cx=Math.max(bx.minX,Math.min(a.x,bx.maxX)),cz=Math.max(bx.minZ,Math.min(a.z,bx.maxZ)),ex=a.x-cx,ez=a.z-cz,e=Math.hypot(ex,ez);
+      if(e<ra&&e>0.001){a.x+=ex/e*(ra-e);a.z+=ez/e*(ra-e);}
+    }
+    const rr=Math.hypot(a.x,a.z);if(rr>R-1.6){a.x*=(R-1.6)/rr;a.z*=(R-1.6)/rr;}
+    a.g.position.x=a.x;a.g.position.z=a.z;
+  }
+  hordeUpd();
+}
+// интерфейс: клеточки здоровья, убийства, время
+const hordeHud=document.createElement('div');hordeHud.id='hordeHud';document.body.appendChild(hordeHud);
+const hordeVig=document.createElement('div');hordeVig.id='hordeVig';document.body.appendChild(hordeVig);
+{const st=document.createElement('style');st.textContent=`
+#hordeHud{position:fixed;top:16px;left:16px;z-index:6;display:none;color:#fff;font:700 15px system-ui,sans-serif;text-shadow:0 2px 4px #000;pointer-events:none}
+#hordeHud .hp{display:flex;gap:5px;margin-bottom:6px}
+#hordeHud .hp i{width:24px;height:24px;border-radius:6px;background:#1a1220;border:2px solid #ffffff44;box-sizing:border-box;transition:background .15s,box-shadow .15s,transform .15s}
+#hordeHud .hp i.on{background:linear-gradient(135deg,#ff6a7a,#d11a3a);border-color:#ffd0d6;box-shadow:0 0 10px #ff2a4acc}
+#hordeHud .hp i.pop{transform:scale(1.3)}
+#hordeHud .rg{height:4px;width:260px;border-radius:2px;background:#ffffff22;overflow:hidden;margin-bottom:8px}
+#hordeHud .rg b{display:block;height:100%;width:0;background:linear-gradient(90deg,#5dffa0,#b8ffd8)}
+#hordeHud .st{display:flex;gap:16px;letter-spacing:.06em}#hordeHud .st em{font-style:normal;color:#ffd666}
+#hordeVig{position:fixed;inset:0;z-index:5;pointer-events:none;opacity:0;background:radial-gradient(ellipse at center,rgba(255,0,30,0) 45%,rgba(200,0,20,.65) 100%)}`;document.head.appendChild(st);}
+hordeHud.innerHTML='<div class="hp">'+'<i></i>'.repeat(10)+'</div><div class="rg"><b></b></div><div class="st"><span><span>Убито</span> <em class="k">0</em></span><span><span>Время</span> <em class="tm">0:00</em></span><span><span>Рекорд</span> <em class="bs">0</em></span></div>';
+const hdHp=[...hordeHud.querySelectorAll('.hp i')],hdRg=hordeHud.querySelector('.rg b'),hdK=hordeHud.querySelector('.k'),hdT=hordeHud.querySelector('.tm'),hdB=hordeHud.querySelector('.bs');
+let hdPrev=10;
+function hordeUpd(){
+  hordeHud.style.display=started&&mode==='horde'&&!ttlOn&&!paused?'block':'none';
+  hdHp.forEach((e,i)=>e.classList.toggle('on',i<horde.hp));
+  if(horde.hp<hdPrev){const e=hdHp[horde.hp];if(e){e.classList.add('pop');setTimeout(()=>e.classList.remove('pop'),160);}}
+  hdPrev=horde.hp;
+  hdRg.style.width=horde.hp<horde.max?Math.min(100,horde.calm/5*100)+'%':'0%';
+  hdK.textContent=horde.kills;hdB.textContent=horde.best;
+  const s=Math.floor(horde.t);hdT.textContent=Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
+  hordeVig.style.opacity=Math.min(1,horde.flash*2)+(horde.hp<=3&&!horde.over?0.25+0.12*Math.sin(performance.now()/180):0);
+}
+// второй портал (фиолетовый) — в орду
+const portal2=new THREE.Group();portal2.position.set(-25,0,10);portal2.rotation.y=Math.atan2(25,-10);portal2.scale.setScalar(0.85);hubG.add(portal2);
+{
+  const stone=0x2a2438,P=0xb05cff,mkb=(w,h,d,col,x,y,z,basic)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),basic?new THREE.MeshBasicMaterial({color:col}):new THREE.MeshStandardMaterial({color:col}));m.position.set(x,y,z);m.castShadow=true;portal2.add(m);return m;};
+  mkb(1.3,7.6,1.3,stone,-4.3,3.8,0);mkb(1.3,7.6,1.3,stone,4.3,3.8,0);mkb(10.2,1.2,1.3,stone,0,7.9,0);mkb(11.2,0.6,2,0x1b1626,0,0.3,0);
+  portal2.userData.bands=[mkb(0.2,6.6,1.4,P,-4.3,3.8,0,1),mkb(0.2,6.6,1.4,P,4.3,3.8,0,1),mkb(8.4,0.2,1.4,P,0,7.9,0,1)];
+  const cv=document.createElement('canvas');cv.width=cv.height=256;const g=cv.getContext('2d');
+  for(let k=0;k<6;k++){g.strokeStyle='rgba(255,255,255,'+(0.9-k*0.1)+')';g.lineWidth=10-k;g.beginPath();for(let a=0;a<16;a+=0.1){const r=6+a*7.4,ang=-a+k*1.047;const x=128+Math.cos(ang)*r*0.9,y=128+Math.sin(ang)*r*0.9;a?g.lineTo(x,y):g.moveTo(x,y);}g.stroke();}
+  const disc=new THREE.Mesh(new THREE.CircleGeometry(4,48),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(cv),color:P,transparent:true,opacity:0.9,blending:THREE.AdditiveBlending,side:THREE.DoubleSide,depthWrite:false}));
+  disc.position.set(0,3.8,0);portal2.add(disc);portal2.userData.disc=disc;
+  const back=new THREE.Mesh(new THREE.CircleGeometry(4,48),new THREE.MeshBasicMaterial({color:0x0e0620,side:THREE.DoubleSide}));back.position.set(0,3.8,0.08);portal2.add(back);
+  const pl=new THREE.PointLight(P,1.8,34);pl.position.set(0,4,2);portal2.add(pl);portal2.userData.light=pl;
+  portal2.userData.orbs=[];for(let i=0;i<10;i++){const o=new THREE.Mesh(new THREE.BoxGeometry(0.18,0.18,0.18),new THREE.MeshBasicMaterial({color:0xd9b0ff}));portal2.add(o);portal2.userData.orbs.push(o);}
+  // табличка над аркой
+  const c2=document.createElement('canvas');c2.width=512;c2.height=96;const q=c2.getContext('2d');q.font='700 46px system-ui,sans-serif';q.textAlign='center';q.fillStyle='#e6c8ff';q.shadowColor='#b05cff';q.shadowBlur=18;q.fillText(tr('БЕСКОНЕЧНАЯ ОРДА'),256,62);
+  const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c2),transparent:true,depthWrite:false}));sp.scale.set(10,1.9,1);sp.position.set(0,9.6,0);portal2.add(sp);
+}
+function hordePortalAnim(t,dt){
+  const u=portal2.userData,open=hubS.portal;
+  u.disc.rotation.z+=dt*(open?1.8:0.5);u.disc.material.opacity=open?0.95:0.5;
+  u.orbs.forEach((o,i)=>{const a=-t*(open?1.5:0.5)+i/u.orbs.length*6.283;o.position.set(Math.cos(a)*4.6,3.8+Math.sin(a)*4.6,0.2);o.rotation.set(a,a,0);});
+  u.light.intensity=(open?2.4:0.8)+Math.sin(t*4)*0.3;
+}
+function hubEnterHorde(){
+  hubS.stage='fade';hubFade.style.opacity=1;A.sfx('roar');hubObj.style.display='none';
+  setTimeout(()=>{hubFade.style.opacity=0;hubRun=true;mode='horde';started=true;resetWorld();setPaused(false);hubRun=true;updTrain();},700);
 }
 
 // ===== Тренировка уклонения: ударь центральный манекен (на нём маска босса) — откроется панель настроек; зелёные разрезы безопасны, попадёт — тренировка остановится =====
@@ -4053,7 +4265,7 @@ function hubTick(dt){
   mArmR.rotation.x=talking?-0.9+Math.sin(t*9)*0.25:-0.15;mArmR.rotation.z=talking?-0.5:-0.12;
   const want=Math.atan2(p.x-master.position.x,p.z-master.position.z);let d=want-master.rotation.y;d=Math.atan2(Math.sin(d),Math.cos(d));master.rotation.y+=d*Math.min(1,dt*4);
   u.disc.rotation.z-=dt*(hubS.portal?1.6:0.5);u.orbs.forEach((o,i)=>{const a=t*(hubS.portal?1.4:0.5)+i/u.orbs.length*6.283;o.position.set(Math.cos(a)*4.6,3.8+Math.sin(a)*4.6,0.2);o.rotation.set(a,a,0);});
-  u.light.intensity=(hubS.portal?2.2:0.8)+Math.sin(t*5)*0.25;
+  u.light.intensity=(hubS.portal?2.2:0.8)+Math.sin(t*5)*0.25;hordePortalAnim(t,dt);
   hubG.children.forEach(c=>{if(c.userData.fire){c.scale.setScalar(0.9+Math.sin(t*9+c.position.x)*0.15);}});
   // диалог: побуквенный вывод
   if(hubDlg.style.display==='block'&&hubS.shown<hubS.txt.length){hubS.shown=Math.min(hubS.txt.length,hubS.shown+dt*55);hubTx.textContent=hubS.txt.slice(0,Math.floor(hubS.shown));}
@@ -4091,6 +4303,10 @@ function hubTick(dt){
     hubS.pcd=Math.max(0,hubS.pcd-dt);
     if(Math.abs(p.x)<3.6&&p.z>PORTZ-1.6&&p.z<PORTZ+1.4&&p.y<6){
       if(hubS.portal&&hubS.stage==='free')hubEnterPortal();
+      else if(hubS.pcd<=0){hubS.pcd=3;toast('Портал запечатан — сначала пройди обучение');}
+    }
+    else if(Math.hypot(p.x-portal2.position.x,p.z-portal2.position.z)<3&&p.y<6){
+      if(hubS.portal&&hubS.stage==='free')hubEnterHorde();
       else if(hubS.pcd<=0){hubS.pcd=3;toast('Портал запечатан — сначала пройди обучение');}
     }
   }
