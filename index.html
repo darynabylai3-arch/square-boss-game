@@ -3981,7 +3981,9 @@ function mobSlice(m,line,fwd){
   const items=m.parts.map(pt=>{const polys=boxPolys(new V3(0,0,0),pt.half);polys.forEach(pl=>pl.pts.forEach(v=>v.applyMatrix4(pt.mesh.matrixWorld)));return {polys,color:pt.color};});
   const q=new V3(m.x,m.g.position.y+1.15*m.D.sc,m.z);
   spawnSlicedMulti(items,{dir:fwd.clone(),line:line.clone(),m:{position:q}},{life:3.5,base:new V3()});
-  scene.remove(m.g);horde.kills++;blockFlash(q,18,0.6);A.sfx('chop');
+  scene.remove(m.g);horde.kills++;
+  A.sfx('hit');A.sfx('chop');A.sfx('slash');blockFlash(q,46,1.1);hitTrail(q,line);hitStop=Math.max(hitStop,0.08);gfx.shake=Math.max(gfx.shake,0.06);   // как у босса: белая линия разреза, искры, звук, короткая заморозка
+  if(curW.pas==='burn'){blockFlash(q,24,1);}
   if(horde.kills>horde.best){horde.best=horde.kills;try{localStorage.setItem('sq-horde',String(horde.best));}catch(e){}}
 }
 function hordeHurt(m){
